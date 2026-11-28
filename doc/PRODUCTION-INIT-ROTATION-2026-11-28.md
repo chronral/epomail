@@ -2,6 +2,8 @@
 
 部署源码：`8032f74086d027c06bf500e4b50b2a74e4cd31e1`（`8032f74`）。分支：`fix/public-beta-audited-20261120`。
 
+验收归档提交：`fbd081116bc5153bd9a34e263095362c7de79b7c`（`fbd0811`），仅报告与脱敏证据，未作为应用重新部署。
+
 **轮换、部署、迁移与存量保护已完成；全链路无缺陷签收未通过。** 桌面/移动端登录、站内收发、私有附件与会话撤销链路通过。仍存在 Cloudflare 分析脚本 CSP 冲突、210k PBKDF2 存量登录 CPU 风险；外部入站实收未验证，外发仍禁用且 Resend 凭据检查失败。本报告供独立复核，不冒称已获得独立审核人批准。
 
 执行日期为工作区 UTC−08:00 的 2026-11-28；证据采用 UTC。预检开始于 10:53 UTC，最终控制面核对于 11:15:37 UTC。所有云端应用测试访问 `https://mail.epocanvas.com`，使用真实 Workers/D1/KV；本地测试单列。完整脱敏证据见 [manifest.json](validation/production-rotation-2026-11-28/manifest.json)，下载目录内 SHA-256 清单可验证文件完整性。

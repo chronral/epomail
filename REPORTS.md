@@ -1,4 +1,5 @@
 ### Production 初始化密钥轮换与云端验收专项 (2026-11-28)
+*   **验收归档提交 (Acceptance Commit)**: `fbd081116bc5153bd9a34e263095362c7de79b7c` (Short: `fbd0811`)，仅报告及脱敏证据；生产应用仍为本条列出的部署源码。
 *   **关联提交 (Git Commit)**: 部署源码 `8032f74086d027c06bf500e4b50b2a74e4cd31e1` (Short: `8032f74`)。
 *   **专项文档索引 (Detailed Doc)**: [轮换与独立审计交接包](doc/PRODUCTION-INIT-ROTATION-2026-11-28.md)。
 *   **体检/审计范围与方法 (Scope & Methodology)**:

@@ -1,4 +1,5 @@
 ### Production init_secret 轮换、迁移锁验收与独立审计交接 (2026-11-28)
+*   **验收归档提交 (Acceptance Commit)**: `fbd081116bc5153bd9a34e263095362c7de79b7c` (Short: `fbd0811`)，仅报告及脱敏证据；生产应用仍为本条列出的部署源码。
 *   **关联提交 (Git Commit)**: 部署源码 `8032f74086d027c06bf500e4b50b2a74e4cd31e1` (Short: `8032f74`)，分支 `fix/public-beta-audited-20261120`；本轮应用源码无改动。
 *   **部署环境 (Deployment)**: `生产 Cloudflare / https://mail.epocanvas.com`；Deployment ID: `249e9c69-e39a-4579-8829-0020f80e0147`；Version ID: `7eab9386-cfb9-4e10-8edf-594e549a84a2`，100% 流量。
 *   **功能需求与变更清单 (Changes & Feature Alignment)**:
