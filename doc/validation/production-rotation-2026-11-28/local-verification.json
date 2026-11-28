@@ -1,0 +1,143 @@
+[
+  {
+    "name": "local-build",
+    "command": "pnpm",
+    "args": [
+      "--dir",
+      "mail-worker",
+      "exec",
+      "wrangler",
+      "deploy",
+      "--env",
+      "production",
+      "--dry-run",
+      "--outdir",
+      "/tmp/epomail-production-rotation-20261128/worker-build"
+    ],
+    "exitCode": 0,
+    "ms": 50518,
+    "at": "2026-11-28T10:54:43.045Z",
+    "summaryLines": [
+      "[custom build] ✓ built in 2.78s",
+      "[custom build] ✓ built in 16.00s"
+    ]
+  },
+  {
+    "name": "worker-regression",
+    "command": "pnpm",
+    "args": [
+      "--dir",
+      "mail-worker",
+      "exec",
+      "vitest",
+      "run",
+      "test/migration-safety.spec.js",
+      "test/beta-migrations.spec.js",
+      "test/init-visitor-security.spec.js",
+      "test/initial-password.spec.js",
+      "test/send-quota-period.spec.js"
+    ],
+    "exitCode": 0,
+    "ms": 102518,
+    "at": "2026-11-28T10:55:40.694Z",
+    "summaryLines": [
+      " Test Files  5 passed (5)",
+      "      Tests  66 passed (66)"
+    ]
+  },
+  {
+    "name": "local-fullstack",
+    "command": "node",
+    "args": [
+      "tests/fullstack-smoke.mjs"
+    ],
+    "exitCode": 0,
+    "ms": 13973,
+    "at": "2026-11-28T10:55:54.341Z",
+    "summaryLines": [
+      "24/24 full-stack checks passed (cleanup complete)"
+    ]
+  },
+  {
+    "name": "local-browser",
+    "command": "node",
+    "args": [
+      "tests/fullstack-browser-e2e.mjs"
+    ],
+    "exitCode": 0,
+    "ms": 23439,
+    "at": "2026-11-28T10:56:03.807Z",
+    "summaryLines": [
+      "37/37 browser checks passed (cleanup complete)"
+    ]
+  },
+  {
+    "name": "local-privacy",
+    "command": "node",
+    "args": [
+      "tests/privacy-fullstack.mjs"
+    ],
+    "exitCode": 0,
+    "ms": 11660,
+    "at": "2026-11-28T10:57:40.270Z",
+    "summaryLines": [
+      "11 privacy full-stack checks passed; isolated process and data cleanup complete."
+    ]
+  },
+  {
+    "name": "production-readiness",
+    "command": "node",
+    "args": [
+      "scripts/verify-production-readiness.mjs",
+      "--json"
+    ],
+    "exitCode": 0,
+    "ms": 98,
+    "at": "2026-11-28T10:57:40.399Z",
+    "summaryLines": []
+  },
+  {
+    "name": "i18n-symmetry",
+    "command": "node",
+    "args": [
+      "scripts/i18n-symmetry.mjs"
+    ],
+    "exitCode": 0,
+    "ms": 160,
+    "at": "2026-11-28T10:53:53.867Z",
+    "summaryLines": []
+  },
+  {
+    "name": "i18n-audit",
+    "command": "node",
+    "args": [
+      "scripts/i18n-audit.mjs"
+    ],
+    "exitCode": 0,
+    "ms": 297,
+    "at": "2026-11-28T10:53:54.206Z",
+    "summaryLines": []
+  },
+  {
+    "name": "i18n-hardcoded",
+    "command": "node",
+    "args": [
+      "scripts/i18n-hardcoded.mjs"
+    ],
+    "exitCode": 0,
+    "ms": 740,
+    "at": "2026-11-28T10:53:54.977Z",
+    "summaryLines": []
+  },
+  {
+    "name": "secret-scan",
+    "command": "node",
+    "args": [
+      "scripts/secret-scan.mjs"
+    ],
+    "exitCode": 0,
+    "ms": 3128,
+    "at": "2026-11-28T10:53:58.140Z",
+    "summaryLines": []
+  }
+]

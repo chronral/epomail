@@ -1,0 +1,17 @@
+{
+  "at": "2026-11-28T10:55:40Z",
+  "path": "/tmp/epomail-production-rotation-20261128/production-before.private.sql",
+  "bytes": 6339148,
+  "sha256": "b48eb8277b8a4ae3f80edc5d19dc62d17b7dd93b4a1696ed30a13457075553ca",
+  "mode": "0600",
+  "local_restore_check": "ok",
+  "verification_ms": 91,
+  "counts": {
+    "user": 124,
+    "account": 125,
+    "email": 205,
+    "attachments": 2,
+    "role": 6
+  },
+  "d1TimeTravelBookmark": "00002f08-00000000-00005131-6d4ae400cb9ff108a8b3b23889b53110"
+}

@@ -1,0 +1,12 @@
+{
+  "source": "Pre-existing audit account retained before this rotation",
+  "addresses": [
+    "audit-prod-a-7d81e4d30b59@epomail.bond",
+    "audit-prod-a-7d81e4d30b59@epomail.cyou"
+  ],
+  "userId": 10000,
+  "ordinaryRole": "user_lv1",
+  "credentialIncluded": false,
+  "temporaryFixturesFromThisRunRetained": false,
+  "manualInbound": "Pending authorized external sender and receipt verification"
+}

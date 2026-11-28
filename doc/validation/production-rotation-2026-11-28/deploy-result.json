@@ -1,0 +1,20 @@
+{
+  "at": "2026-11-28T11:04:33.865Z",
+  "sha": "8032f74086d027c06bf500e4b50b2a74e4cd31e1",
+  "deploymentId": "249e9c69-e39a-4579-8829-0020f80e0147",
+  "versions": [
+    {
+      "version_id": "7eab9386-cfb9-4e10-8edf-594e549a84a2",
+      "percentage": 100
+    }
+  ],
+  "version": {
+    "sha": "8032f74086d027c06bf500e4b50b2a74e4cd31e1",
+    "versionId": "7eab9386-cfb9-4e10-8edf-594e549a84a2"
+  },
+  "http": 200,
+  "postRotationVersionId": "810abe97-5026-49fb-b18f-c27ea259be03",
+  "wranglerReportedSuccess": true,
+  "cliExitedNaturally": false,
+  "cliRecovery": "After confirming successful upload, triggers, active 100% version and live SHA, terminated stuck completed CLI without another deployment"
+}

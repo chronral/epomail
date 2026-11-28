@@ -1,0 +1,1398 @@
+[
+  {
+    "at": "2026-11-28T10:53:53.868Z",
+    "label": "i18n-symmetry",
+    "verdict": "PASS",
+    "exitCode": 0,
+    "ms": 160
+  },
+  {
+    "at": "2026-11-28T10:53:54.206Z",
+    "label": "i18n-audit",
+    "verdict": "PASS",
+    "exitCode": 0,
+    "ms": 298
+  },
+  {
+    "at": "2026-11-28T10:53:54.977Z",
+    "label": "i18n-hardcoded",
+    "verdict": "PASS",
+    "exitCode": 0,
+    "ms": 741
+  },
+  {
+    "at": "2026-11-28T10:53:58.141Z",
+    "label": "secret-scan",
+    "verdict": "PASS",
+    "exitCode": 0,
+    "ms": 3129
+  },
+  {
+    "at": "2026-11-28T10:53:59.551Z",
+    "label": "Production deployment baseline",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 5853,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T10:53:59.591Z",
+    "label": "Production custom-domain inventory",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 5828,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T10:53:59.966Z",
+    "label": "Production binding inventory",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 6205,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T10:54:00.034Z",
+    "label": "Main domain zone inventory",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 6270,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T10:54:00.121Z",
+    "label": "Before release primary domain version",
+    "verdict": "OBSERVED",
+    "path": "/api/version",
+    "method": "GET",
+    "http": 200,
+    "ms": 6354,
+    "bytes": 101,
+    "ray": "a618d500991ece44-SJC"
+  },
+  {
+    "at": "2026-11-28T10:54:00.894Z",
+    "label": "Production role baseline",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 768,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T10:54:14.833Z",
+    "label": "Production data baseline integrity-before",
+    "verdict": "PASS",
+    "counts": {
+      "user": 124,
+      "account": 125,
+      "email": 205,
+      "attachments": 2
+    }
+  },
+  {
+    "at": "2026-11-28T10:54:43.045Z",
+    "label": "local-build",
+    "verdict": "PASS",
+    "exitCode": 0,
+    "ms": 50519
+  },
+  {
+    "at": "2026-11-28T10:55:20.222Z",
+    "label": "d1-backup",
+    "verdict": "PASS",
+    "exitCode": 0,
+    "ms": 30063
+  },
+  {
+    "at": "2026-11-28T10:55:27.265Z",
+    "label": "d1-bookmark",
+    "verdict": "PASS",
+    "exitCode": 0,
+    "ms": 7010
+  },
+  {
+    "at": "2026-11-28T10:55:40.694Z",
+    "label": "worker-regression",
+    "verdict": "PASS",
+    "exitCode": 0,
+    "ms": 102518
+  },
+  {
+    "at": "2026-11-28T10:55:54.341Z",
+    "label": "local-fullstack",
+    "verdict": "PASS",
+    "exitCode": 0,
+    "ms": 13974
+  },
+  {
+    "at": "2026-11-28T10:55:54.408Z",
+    "label": "local-privacy",
+    "verdict": "FAIL",
+    "exitCode": 1,
+    "ms": 33
+  },
+  {
+    "at": "2026-11-28T10:56:03.807Z",
+    "label": "local-browser",
+    "verdict": "PASS",
+    "exitCode": 0,
+    "ms": 23439
+  },
+  {
+    "at": "2026-11-28T10:57:40.271Z",
+    "label": "local-privacy",
+    "verdict": "PASS",
+    "exitCode": 0,
+    "ms": 11660
+  },
+  {
+    "at": "2026-11-28T10:57:40.400Z",
+    "label": "production-readiness",
+    "verdict": "PASS",
+    "exitCode": 0,
+    "ms": 98
+  },
+  {
+    "at": "2026-11-28T10:57:46.532Z",
+    "label": "Immediate pre-rotation identity",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 6074,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T10:57:46.883Z",
+    "label": "Production binding guard",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 349,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T10:57:53.102Z",
+    "label": "New candidate is rejected before secret rotation",
+    "verdict": "OBSERVED",
+    "path": "/api/init",
+    "method": "POST",
+    "http": 403,
+    "ms": 6219,
+    "bytes": 13,
+    "ray": "a618dab05a10ed3e-SJC"
+  },
+  {
+    "at": "2026-11-28T11:01:35.262Z",
+    "label": "Secret rotation verified despite CLI exit hang",
+    "verdict": "PASS",
+    "secretPutHttp": 200,
+    "rotationVersionId": "810abe97-5026-49fb-b18f-c27ea259be03"
+  },
+  {
+    "at": "2026-11-28T11:02:00.347Z",
+    "label": "Immediate rollback baseline",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 6156,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:04:32.561Z",
+    "label": "Verify deployed production control plane",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 5878,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:04:33.864Z",
+    "label": "Verify deployed production main domain",
+    "verdict": "OBSERVED",
+    "path": "/api/version",
+    "method": "GET",
+    "http": 200,
+    "ms": 1301,
+    "bytes": 101,
+    "ray": "a618e4785e5e7ae5-SJC"
+  },
+  {
+    "at": "2026-11-28T11:04:33.887Z",
+    "label": "Production deploy verified despite CLI exit hang",
+    "verdict": "PASS",
+    "sha": "8032f74086d027c06bf500e4b50b2a74e4cd31e1",
+    "deploymentId": "249e9c69-e39a-4579-8829-0020f80e0147",
+    "versionId": "7eab9386-cfb9-4e10-8edf-594e549a84a2",
+    "http": 200
+  },
+  {
+    "at": "2026-11-28T11:04:40.420Z",
+    "label": "Verify target SHA before migration",
+    "verdict": "OBSERVED",
+    "path": "/api/version",
+    "method": "GET",
+    "http": 200,
+    "ms": 6405,
+    "bytes": 101,
+    "ray": "a618e4a12fd115ed-SJC"
+  },
+  {
+    "at": "2026-11-28T11:04:47.086Z",
+    "label": "Production pre-migration schema",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 6665,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:04:47.570Z",
+    "label": "Pre-migration lock",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 481,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:04:48.288Z",
+    "label": "Production pre-migration counts",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 718,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:04:55.951Z",
+    "label": "Concurrent init must reject while lock held",
+    "verdict": "OBSERVED",
+    "path": "/api/init",
+    "method": "POST",
+    "http": 409,
+    "ms": 1190,
+    "bytes": 33,
+    "ray": "a618e5033c182271-SJC"
+  },
+  {
+    "at": "2026-11-28T11:04:55.952Z",
+    "label": "Migration concurrency guard",
+    "verdict": "PASS",
+    "http": 409,
+    "ms": 1190
+  },
+  {
+    "at": "2026-11-28T11:05:08.743Z",
+    "label": "Production provider and storage readiness",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 5985,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:09.358Z",
+    "label": "Production provider classifications",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 615,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:09.386Z",
+    "label": "MX epomail.bond",
+    "verdict": "OBSERVED",
+    "records": [
+      {
+        "exchange": "route2.mx.cloudflare.net",
+        "priority": 16
+      },
+      {
+        "exchange": "route1.mx.cloudflare.net",
+        "priority": 55
+      },
+      {
+        "exchange": "route3.mx.cloudflare.net",
+        "priority": 7
+      }
+    ]
+  },
+  {
+    "at": "2026-11-28T11:05:09.387Z",
+    "label": "MX epomail.cyou",
+    "verdict": "OBSERVED",
+    "records": [
+      {
+        "exchange": "route1.mx.cloudflare.net",
+        "priority": 43
+      },
+      {
+        "exchange": "route3.mx.cloudflare.net",
+        "priority": 7
+      },
+      {
+        "exchange": "route2.mx.cloudflare.net",
+        "priority": 87
+      }
+    ]
+  },
+  {
+    "at": "2026-11-28T11:05:11.681Z",
+    "label": "Email Routing settings epomail.bond",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 444,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:12.100Z",
+    "label": "Email Routing rules epomail.bond",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 418,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:12.468Z",
+    "label": "Email Routing catch-all epomail.bond",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 368,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:12.926Z",
+    "label": "Email Routing settings epomail.cyou",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 457,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:13.769Z",
+    "label": "Email Routing rules epomail.cyou",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 843,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:14.118Z",
+    "label": "Email Routing catch-all epomail.cyou",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 347,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:20.688Z",
+    "label": "Production init",
+    "verdict": "OBSERVED",
+    "path": "/api/init",
+    "method": "POST",
+    "http": 200,
+    "ms": 32400,
+    "bytes": 7,
+    "ray": "a618e4f9fd4cb8e7-SJC"
+  },
+  {
+    "at": "2026-11-28T11:05:22.353Z",
+    "label": "Production initial migration",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 32400,
+    "lockObserved": true
+  },
+  {
+    "at": "2026-11-28T11:05:22.800Z",
+    "label": "Lock released after initial migration",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 447,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:25.942Z",
+    "label": "Provider read-only authentication epomail.bond",
+    "verdict": "BLOCKED",
+    "domain": "epomail.bond",
+    "provider": "Resend",
+    "http": 400,
+    "ms": 5716,
+    "domainStatus": [],
+    "errorName": "validation_error"
+  },
+  {
+    "at": "2026-11-28T11:05:26.910Z",
+    "label": "Provider read-only authentication epomail.cyou",
+    "verdict": "BLOCKED",
+    "domain": "epomail.cyou",
+    "provider": "Resend",
+    "http": 400,
+    "ms": 967,
+    "domainStatus": [],
+    "errorName": "validation_error"
+  },
+  {
+    "at": "2026-11-28T11:05:33.439Z",
+    "label": "Confirm safe manual inbound recipient",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 6529,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:34.811Z",
+    "label": "Production HTTP /",
+    "verdict": "OBSERVED",
+    "path": "/",
+    "method": "GET",
+    "http": 200,
+    "ms": 6049,
+    "bytes": 9149,
+    "ray": "a618e5f7aaf6eb28-SJC"
+  },
+  {
+    "at": "2026-11-28T11:05:34.812Z",
+    "label": "Page CSP and release identity /",
+    "verdict": "PASS",
+    "path": "/",
+    "http": 200,
+    "ms": 6049,
+    "csp": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; font-src 'self' data: https:; connect-src 'self' https: wss:",
+    "scriptStrict": true
+  },
+  {
+    "at": "2026-11-28T11:05:35.093Z",
+    "label": "Production HTTP /login/",
+    "verdict": "OBSERVED",
+    "path": "/login/",
+    "method": "GET",
+    "http": 200,
+    "ms": 280,
+    "bytes": 997,
+    "ray": "a618e5f96eabeb28-SJC"
+  },
+  {
+    "at": "2026-11-28T11:05:35.094Z",
+    "label": "Page CSP and release identity /login/",
+    "verdict": "PASS",
+    "path": "/login/",
+    "http": 200,
+    "ms": 280,
+    "csp": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; font-src 'self' data: https:; connect-src 'self' https: wss:",
+    "scriptStrict": true
+  },
+  {
+    "at": "2026-11-28T11:05:35.340Z",
+    "label": "Production HTTP /api/version",
+    "verdict": "OBSERVED",
+    "path": "/api/version",
+    "method": "GET",
+    "http": 200,
+    "ms": 246,
+    "bytes": 101,
+    "ray": "a618e5fb3a82eb28-SJC"
+  },
+  {
+    "at": "2026-11-28T11:05:35.340Z",
+    "label": "Page CSP and release identity /api/version",
+    "verdict": "PASS",
+    "path": "/api/version",
+    "http": 200,
+    "ms": 246,
+    "csp": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; font-src 'self' data: https:; connect-src 'self' https: wss:",
+    "scriptStrict": true,
+    "version": {
+      "sha": "8032f74086d027c06bf500e4b50b2a74e4cd31e1",
+      "versionId": "7eab9386-cfb9-4e10-8edf-594e549a84a2"
+    }
+  },
+  {
+    "at": "2026-11-28T11:05:35.613Z",
+    "label": "Webhook missing signature headers",
+    "verdict": "OBSERVED",
+    "path": "/api/webhooks",
+    "method": "POST",
+    "http": 401,
+    "ms": 272,
+    "bytes": 16,
+    "ray": "a618e5fcbdb1eb28-SJC"
+  },
+  {
+    "at": "2026-11-28T11:05:35.614Z",
+    "label": "Webhook missing signature headers",
+    "verdict": "PASS",
+    "http": 401,
+    "ms": 272,
+    "body": "webhook_rejected"
+  },
+  {
+    "at": "2026-11-28T11:05:43.393Z",
+    "label": "Webhook single oversized payload",
+    "verdict": "OBSERVED",
+    "path": "/api/webhooks",
+    "method": "POST",
+    "http": 413,
+    "ms": 7779,
+    "bytes": 16,
+    "ray": "a618e622cd62ad01-SJC"
+  },
+  {
+    "at": "2026-11-28T11:05:43.394Z",
+    "label": "Webhook oversized boundary",
+    "verdict": "PASS",
+    "http": 413,
+    "ms": 7779,
+    "payloadBytes": 524289,
+    "body": "webhook_rejected"
+  },
+  {
+    "at": "2026-11-28T11:05:48.441Z",
+    "label": "Production repeated init",
+    "verdict": "OBSERVED",
+    "path": "/api/init",
+    "method": "POST",
+    "http": 200,
+    "ms": 25640,
+    "bytes": 7,
+    "ray": "a618e5ae4f87b8e7-SJC"
+  },
+  {
+    "at": "2026-11-28T11:05:49.357Z",
+    "label": "Unsigned private attachment",
+    "verdict": "OBSERVED",
+    "path": "/oss/attachments/release-smoke-75197a0-absent.txt",
+    "method": "GET",
+    "http": 404,
+    "ms": 5962,
+    "bytes": 16,
+    "ray": "a618e65299b27ae8-SJC"
+  },
+  {
+    "at": "2026-11-28T11:05:49.357Z",
+    "label": "Unsigned private attachment rejection",
+    "verdict": "PASS",
+    "http": 404,
+    "ms": 5962,
+    "probe": "nonexistent test key; no production object read or created"
+  },
+  {
+    "at": "2026-11-28T11:05:54.537Z",
+    "label": "Final migration lock",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 6096,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:55.062Z",
+    "label": "Production post-migration counts",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 525,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:55.062Z",
+    "label": "Production repeat initialization",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 25640,
+    "locks": 0,
+    "beforeCounts": {
+      "users": 124,
+      "accounts": 125,
+      "emails": 205,
+      "roles": 6
+    },
+    "afterCounts": {
+      "users": 124,
+      "accounts": 125,
+      "emails": 205,
+      "roles": 6
+    }
+  },
+  {
+    "at": "2026-11-28T11:05:55.720Z",
+    "label": "Production schema acceptance",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 657,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:55.720Z",
+    "label": "Production cloud schema verification",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 657,
+    "requiredTables": 28,
+    "requiredIndexes": 15,
+    "missing": [],
+    "workerVerifiedColumnsIndexDefinitions": true
+  },
+  {
+    "at": "2026-11-28T11:05:56.205Z",
+    "label": "Production roles after migration",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 484,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:05:56.205Z",
+    "label": "Production six standard roles",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 484,
+    "required": 6,
+    "missing": [],
+    "defaultRoles": [
+      "visitor"
+    ]
+  },
+  {
+    "at": "2026-11-28T11:05:57.043Z",
+    "label": "Production browser login smoke",
+    "verdict": "FAIL",
+    "http": 200,
+    "ms": 7215,
+    "consoleErrors": 1,
+    "cspViolations": 1,
+    "uncaughtExceptions": 0
+  },
+  {
+    "at": "2026-11-28T11:06:05.108Z",
+    "label": "Production data baseline integrity-after",
+    "verdict": "PASS",
+    "counts": {
+      "user": 124,
+      "account": 125,
+      "email": 205,
+      "attachments": 2
+    }
+  },
+  {
+    "at": "2026-11-28T11:06:05.111Z",
+    "label": "Existing production identity and mail content preservation",
+    "verdict": "PASS",
+    "user": {
+      "before": 124,
+      "after": 124,
+      "removedCount": 0,
+      "changedCount": 0
+    },
+    "account": {
+      "before": 125,
+      "after": 125,
+      "removedCount": 0,
+      "changedCount": 0
+    },
+    "email": {
+      "before": 205,
+      "after": 205,
+      "removedCount": 0,
+      "changedCount": 0
+    },
+    "attachments": {
+      "before": 2,
+      "after": 2,
+      "removedCount": 0,
+      "changedCount": 0
+    }
+  },
+  {
+    "at": "2026-11-28T11:06:30.455Z",
+    "label": "Check source before production account tests",
+    "verdict": "OBSERVED",
+    "path": "/api/version",
+    "method": "GET",
+    "http": 200,
+    "ms": 5929,
+    "bytes": 101,
+    "ray": "a618e753cb29ed41-SJC"
+  },
+  {
+    "at": "2026-11-28T11:06:31.398Z",
+    "label": "Initialization boundary missing",
+    "verdict": "OBSERVED",
+    "path": "/api/init",
+    "method": "POST",
+    "http": 403,
+    "ms": 6043,
+    "bytes": 13,
+    "ray": "a618e7592c1a155d-SJC"
+  },
+  {
+    "at": "2026-11-28T11:06:36.334Z",
+    "label": "Resolve ordinary production roles",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 5877,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:06:37.392Z",
+    "label": "Initialization boundary wrong",
+    "verdict": "OBSERVED",
+    "path": "/api/init",
+    "method": "POST",
+    "http": 403,
+    "ms": 5994,
+    "bytes": 13,
+    "ray": "a618e77edd33ae99-SJC"
+  },
+  {
+    "at": "2026-11-28T11:06:37.394Z",
+    "label": "Create temporary ordinary production account A",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 482,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:06:37.867Z",
+    "label": "Create temporary production mailbox A",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 472,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:06:43.151Z",
+    "label": "Production ordinary login A",
+    "verdict": "OBSERVED",
+    "path": "/api/login",
+    "method": "POST",
+    "http": 200,
+    "ms": 5283,
+    "bytes": 594,
+    "ray": "a618e787da8c7af2-SJC"
+  },
+  {
+    "at": "2026-11-28T11:06:43.152Z",
+    "label": "Production ordinary login A",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 5283,
+    "email": "audit-rotate-a-7c72617d9970@epomail.bond",
+    "role": "user_lv1"
+  },
+  {
+    "at": "2026-11-28T11:06:43.344Z",
+    "label": "Initialization boundary url-disabled",
+    "verdict": "OBSERVED",
+    "path": "/api/init/nonsecret-path-probe",
+    "method": "GET",
+    "http": 403,
+    "ms": 5951,
+    "bytes": 122,
+    "ray": "a618e7a3fc3b2271-SJC"
+  },
+  {
+    "at": "2026-11-28T11:06:43.597Z",
+    "label": "Production ordinary administration rejection A",
+    "verdict": "OBSERVED",
+    "path": "/api/user/list",
+    "method": "GET",
+    "http": 403,
+    "ms": 445,
+    "bytes": 34,
+    "ray": "a618e7a4ad3a7af2-SJC"
+  },
+  {
+    "at": "2026-11-28T11:06:43.597Z",
+    "label": "Non-admin account boundary A",
+    "verdict": "PASS",
+    "http": 403,
+    "ms": 445,
+    "code": 403
+  },
+  {
+    "at": "2026-11-28T11:06:44.166Z",
+    "label": "Initialization authorization boundary",
+    "verdict": "PASS",
+    "results": [
+      {
+        "name": "missing",
+        "http": 403,
+        "ms": 6043
+      },
+      {
+        "name": "wrong",
+        "http": 403,
+        "ms": 5994
+      },
+      {
+        "name": "url-disabled",
+        "http": 403,
+        "ms": 5951
+      }
+    ],
+    "locks": 0
+  },
+  {
+    "at": "2026-11-28T11:06:44.975Z",
+    "label": "Create temporary ordinary production account B",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 444,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:06:45.447Z",
+    "label": "Create temporary production mailbox B",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 472,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:06:47.034Z",
+    "label": "Production ordinary login B",
+    "verdict": "OBSERVED",
+    "path": "/api/login",
+    "method": "POST",
+    "http": 503,
+    "ms": 1586,
+    "bytes": 4647,
+    "ray": "a618e7b2ead27af2-SJC"
+  },
+  {
+    "at": "2026-11-28T11:06:47.035Z",
+    "label": "Production account acceptance harness",
+    "verdict": "FAIL",
+    "error": "Ordinary login failed: HTTP 503 business undefined"
+  },
+  {
+    "at": "2026-11-28T11:07:56.953Z",
+    "label": "Temporary B physical cleanup",
+    "verdict": "PASS",
+    "userId": 10003,
+    "tablesChecked": 34,
+    "remaining": 0,
+    "kvAbsent": true,
+    "ms": 69915
+  },
+  {
+    "at": "2026-11-28T11:08:06.854Z",
+    "label": "Availability after login 503",
+    "verdict": "OBSERVED",
+    "path": "/api/version",
+    "method": "GET",
+    "http": 200,
+    "ms": 6313,
+    "bytes": 101,
+    "ray": "a618e9acfa7749d2-SJC"
+  },
+  {
+    "at": "2026-11-28T11:08:07.142Z",
+    "label": "Availability after login 503",
+    "verdict": "OBSERVED",
+    "path": "/login/",
+    "method": "GET",
+    "http": 200,
+    "ms": 286,
+    "bytes": 997,
+    "ray": "a618e9afadb849d2-SJC"
+  },
+  {
+    "at": "2026-11-28T11:09:18.417Z",
+    "label": "Temporary A physical cleanup",
+    "verdict": "PASS",
+    "userId": 10002,
+    "tablesChecked": 34,
+    "remaining": 0,
+    "kvAbsent": true,
+    "ms": 81464
+  },
+  {
+    "at": "2026-11-28T11:10:18.468Z",
+    "label": "Check source before production account tests",
+    "verdict": "OBSERVED",
+    "path": "/api/version",
+    "method": "GET",
+    "http": 200,
+    "ms": 6198,
+    "bytes": 101,
+    "ray": "a618ece37d70fa5a-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:18.470Z",
+    "label": "Fixture matches unchanged production writer policy",
+    "verdict": "PASS",
+    "iterations": 100000
+  },
+  {
+    "at": "2026-11-28T11:10:19.911Z",
+    "label": "Web Analytics read-only configuration check",
+    "verdict": "FAIL",
+    "http": 403,
+    "ms": 318,
+    "success": false,
+    "errorCodes": [
+      10000
+    ]
+  },
+  {
+    "at": "2026-11-28T11:10:24.336Z",
+    "label": "Resolve ordinary production roles",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 5865,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:10:25.239Z",
+    "label": "Create temporary ordinary production account A",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 451,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:10:25.735Z",
+    "label": "Create temporary production mailbox A",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 496,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:10:30.694Z",
+    "label": "Production ordinary login A",
+    "verdict": "OBSERVED",
+    "path": "/api/login",
+    "method": "POST",
+    "http": 200,
+    "ms": 4958,
+    "bytes": 594,
+    "ray": "a618ed1a9a6e1668-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:30.695Z",
+    "label": "Production ordinary login A",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 4958,
+    "email": "audit-rotate-a-1572a0c76c48@epomail.bond",
+    "role": "user_lv1"
+  },
+  {
+    "at": "2026-11-28T11:10:31.041Z",
+    "label": "Production ordinary administration rejection A",
+    "verdict": "OBSERVED",
+    "path": "/api/user/list",
+    "method": "GET",
+    "http": 403,
+    "ms": 346,
+    "bytes": 34,
+    "ray": "a618ed32ac921668-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:31.041Z",
+    "label": "Non-admin account boundary A",
+    "verdict": "PASS",
+    "http": 403,
+    "ms": 346,
+    "code": 403
+  },
+  {
+    "at": "2026-11-28T11:10:32.527Z",
+    "label": "Create temporary ordinary production account B",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 443,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:10:33.016Z",
+    "label": "Create temporary production mailbox B",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 487,
+    "success": true,
+    "errorCodes": []
+  },
+  {
+    "at": "2026-11-28T11:10:36.226Z",
+    "label": "Production ordinary login B",
+    "verdict": "OBSERVED",
+    "path": "/api/login",
+    "method": "POST",
+    "http": 200,
+    "ms": 3209,
+    "bytes": 594,
+    "ray": "a618ed4139f71668-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:36.227Z",
+    "label": "Production ordinary login B",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 3209,
+    "email": "audit-rotate-b-1572a0c76c48@epomail.bond",
+    "role": "user_base"
+  },
+  {
+    "at": "2026-11-28T11:10:36.541Z",
+    "label": "Production ordinary administration rejection B",
+    "verdict": "OBSERVED",
+    "path": "/api/user/list",
+    "method": "GET",
+    "http": 403,
+    "ms": 314,
+    "bytes": 34,
+    "ray": "a618ed553afc1668-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:36.541Z",
+    "label": "Non-admin account boundary B",
+    "verdict": "PASS",
+    "http": 403,
+    "ms": 314,
+    "code": 403
+  },
+  {
+    "at": "2026-11-28T11:10:43.044Z",
+    "label": "Create Account A secondary inbound mailbox",
+    "verdict": "OBSERVED",
+    "path": "/api/account/add",
+    "method": "POST",
+    "http": 200,
+    "ms": 6503,
+    "bytes": 285,
+    "ray": "a618ed7a998f6bb4-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:43.044Z",
+    "label": "Secondary domain mailbox",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 6503,
+    "code": 200,
+    "email": "audit-rotate-a-1572a0c76c48@epomail.cyou"
+  },
+  {
+    "at": "2026-11-28T11:10:46.103Z",
+    "label": "Production internal send with private attachment",
+    "verdict": "OBSERVED",
+    "path": "/api/email/send",
+    "method": "POST",
+    "http": 200,
+    "ms": 3057,
+    "bytes": 1190,
+    "ray": "a618ed841faf2db2-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:46.103Z",
+    "label": "Production internal send",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 3057,
+    "code": 200,
+    "message": "success"
+  },
+  {
+    "at": "2026-11-28T11:10:47.197Z",
+    "label": "Production same-key internal replay",
+    "verdict": "OBSERVED",
+    "path": "/api/email/send",
+    "method": "POST",
+    "http": 200,
+    "ms": 1094,
+    "bytes": 1190,
+    "ray": "a618ed959beb2db2-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:47.671Z",
+    "label": "Production audit inbox",
+    "verdict": "OBSERVED",
+    "path": "/api/email/list",
+    "method": "GET",
+    "http": 200,
+    "ms": 473,
+    "bytes": 38085,
+    "ray": "a618ed99c9e82db2-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:47.671Z",
+    "label": "Production internal idempotence",
+    "verdict": "PASS",
+    "http": [
+      200,
+      200
+    ],
+    "ms": 1567,
+    "delivered": 1
+  },
+  {
+    "at": "2026-11-28T11:10:48.047Z",
+    "label": "Production audit mail attachment metadata",
+    "verdict": "OBSERVED",
+    "path": "/api/email/attList",
+    "method": "GET",
+    "http": 200,
+    "ms": 375,
+    "bytes": 383,
+    "ray": "a618ed9cce752db2-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:48.407Z",
+    "label": "Production owner signs private attachment",
+    "verdict": "OBSERVED",
+    "path": "/api/oss-url/attachments/out-6dfdc24dac8f358229fb5ff564e32cb061ea176969a6bdb1a742152967601e96.txt",
+    "method": "GET",
+    "http": 200,
+    "ms": 360,
+    "bytes": 216,
+    "ray": "a618ed9f1ab52db2-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:48.821Z",
+    "label": "Production owner private download",
+    "verdict": "OBSERVED",
+    "path": "/oss/attachments/out-6dfdc24dac8f358229fb5ff564e32cb061ea176969a6bdb1a742152967601e96.txt",
+    "method": "GET",
+    "http": 200,
+    "ms": 413,
+    "bytes": 54,
+    "ray": "a618eda15e5c2db2-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:48.822Z",
+    "label": "Production private download bytes",
+    "verdict": "PASS",
+    "http": 200,
+    "ms": 413,
+    "bytes": 54,
+    "sha256": "21c842aa9420607be70321a5fc10dafd4a058ec2b6a5c835a5929c261d7dd19a",
+    "matchesUploadedBytes": true
+  },
+  {
+    "at": "2026-11-28T11:10:54.721Z",
+    "label": "Production unsigned existing attachment",
+    "verdict": "OBSERVED",
+    "path": "/oss/attachments/out-6dfdc24dac8f358229fb5ff564e32cb061ea176969a6bdb1a742152967601e96.txt",
+    "method": "GET",
+    "http": 404,
+    "ms": 5899,
+    "bytes": 16,
+    "ray": "a618edc76c76af1b-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:54.721Z",
+    "label": "Unsigned existing private object rejection",
+    "verdict": "PASS",
+    "http": 404,
+    "ms": 5899
+  },
+  {
+    "at": "2026-11-28T11:10:55.777Z",
+    "label": "Production B signs A attachment",
+    "verdict": "OBSERVED",
+    "path": "/api/oss-url/attachments/out-6dfdc24dac8f358229fb5ff564e32cb061ea176969a6bdb1a742152967601e96.txt",
+    "method": "GET",
+    "http": 404,
+    "ms": 1056,
+    "bytes": 41,
+    "ray": "a618edcd0a37cf2b-SJC"
+  },
+  {
+    "at": "2026-11-28T11:10:55.778Z",
+    "label": "Production cross-user signing rejection",
+    "verdict": "PASS",
+    "http": 404,
+    "ms": 1056,
+    "code": 404,
+    "urlIssued": false
+  },
+  {
+    "at": "2026-11-28T11:11:12.905Z",
+    "label": "Production desktop browser functional chain",
+    "verdict": "PASS",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "loginHttp": 200,
+    "downloadHttp": 200,
+    "downloadBytes": 54,
+    "downloadSha256": "21c842aa9420607be70321a5fc10dafd4a058ec2b6a5c835a5929c261d7dd19a",
+    "logoutHttp": 200,
+    "inbox": true,
+    "mailRead": true,
+    "attachmentMatches": true,
+    "noOverflow": true,
+    "consoleErrors": 7,
+    "cspViolations": 4,
+    "uncaughtExceptions": 0,
+    "ms": 17021,
+    "functionalPass": true,
+    "zeroErrorsPass": false
+  },
+  {
+    "at": "2026-11-28T11:11:12.905Z",
+    "label": "Production desktop browser zero-error acceptance",
+    "verdict": "FAIL",
+    "consoleErrors": 7,
+    "cspViolations": 4,
+    "uncaughtExceptions": 0
+  },
+  {
+    "at": "2026-11-28T11:11:34.119Z",
+    "label": "Production mobile browser functional chain",
+    "verdict": "PASS",
+    "viewport": {
+      "width": 375,
+      "height": 812
+    },
+    "loginHttp": 200,
+    "downloadHttp": 200,
+    "downloadBytes": 54,
+    "downloadSha256": "21c842aa9420607be70321a5fc10dafd4a058ec2b6a5c835a5929c261d7dd19a",
+    "logoutHttp": 200,
+    "inbox": true,
+    "mailRead": true,
+    "attachmentMatches": true,
+    "noOverflow": true,
+    "consoleErrors": 7,
+    "cspViolations": 4,
+    "uncaughtExceptions": 0,
+    "ms": 21202,
+    "functionalPass": true,
+    "zeroErrorsPass": false
+  },
+  {
+    "at": "2026-11-28T11:11:34.120Z",
+    "label": "Production mobile browser zero-error acceptance",
+    "verdict": "FAIL",
+    "consoleErrors": 7,
+    "cspViolations": 4,
+    "uncaughtExceptions": 0
+  },
+  {
+    "at": "2026-11-28T11:11:34.192Z",
+    "label": "Temporary ordinary fixtures prepared and tested",
+    "verdict": "PASS",
+    "identities": 2,
+    "retained": false
+  },
+  {
+    "at": "2026-11-28T11:12:46.873Z",
+    "label": "Temporary B physical cleanup",
+    "verdict": "PASS",
+    "userId": 10005,
+    "tablesChecked": 34,
+    "remaining": 0,
+    "kvAbsent": true,
+    "ms": 72678
+  },
+  {
+    "at": "2026-11-28T11:14:01.454Z",
+    "label": "Temporary A physical cleanup",
+    "verdict": "PASS",
+    "userId": 10004,
+    "tablesChecked": 34,
+    "remaining": 0,
+    "kvAbsent": true,
+    "ms": 74580
+  },
+  {
+    "at": "2026-11-28T11:15:27.649Z",
+    "label": "Production data baseline integrity-after",
+    "verdict": "PASS",
+    "counts": {
+      "user": 124,
+      "account": 125,
+      "email": 205,
+      "attachments": 2
+    }
+  },
+  {
+    "at": "2026-11-28T11:15:27.652Z",
+    "label": "Existing production identity and mail content preservation",
+    "verdict": "PASS",
+    "user": {
+      "before": 124,
+      "after": 124,
+      "removedCount": 0,
+      "changedCount": 0
+    },
+    "account": {
+      "before": 125,
+      "after": 125,
+      "removedCount": 0,
+      "changedCount": 0
+    },
+    "email": {
+      "before": 205,
+      "after": 205,
+      "removedCount": 0,
+      "changedCount": 0
+    },
+    "attachments": {
+      "before": 2,
+      "after": 2,
+      "removedCount": 0,
+      "changedCount": 0
+    }
+  },
+  {
+    "at": "2026-11-28T11:15:34.820Z",
+    "label": "Final production main domain identity",
+    "verdict": "OBSERVED",
+    "path": "/api/version",
+    "method": "GET",
+    "http": 200,
+    "ms": 1100,
+    "bytes": 101,
+    "ray": "a618f49ce8bae8cc-SJC"
+  },
+  {
+    "at": "2026-11-28T11:15:37.038Z",
+    "label": "Final live release and binding verification",
+    "verdict": "PASS",
+    "deploymentId": "249e9c69-e39a-4579-8829-0020f80e0147",
+    "versionId": "7eab9386-cfb9-4e10-8edf-594e549a84a2",
+    "sha": "8032f74086d027c06bf500e4b50b2a74e4cd31e1",
+    "locks": 0,
+    "counts": {
+      "users": 124,
+      "accounts": 125,
+      "emails": 205,
+      "attachments": 2
+    },
+    "domainCount": 3,
+    "secretNamesPreserved": true
+  }
+]

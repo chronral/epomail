@@ -1,0 +1,5 @@
+{
+  "accessible": false,
+  "error": "Cloudflare Web Analytics read-only configuration check failed HTTP 403 codes 10000",
+  "configurationChanged": false
+}

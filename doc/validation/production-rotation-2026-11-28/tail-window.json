@@ -1,0 +1,6 @@
+{
+  "startedAt": "2026-11-28T11:04:33Z",
+  "stoppedAt": "2026-11-28T11:16:11Z",
+  "scope": "Production migration, auth/HTTP/browser tests and natural Cron",
+  "command": "wrangler tail --env production --format json"
+}

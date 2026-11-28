@@ -1,0 +1,26 @@
+{
+  "user": {
+    "before": 124,
+    "after": 124,
+    "removedCount": 0,
+    "changedCount": 0
+  },
+  "account": {
+    "before": 125,
+    "after": 125,
+    "removedCount": 0,
+    "changedCount": 0
+  },
+  "email": {
+    "before": 205,
+    "after": 205,
+    "removedCount": 0,
+    "changedCount": 0
+  },
+  "attachments": {
+    "before": 2,
+    "after": 2,
+    "removedCount": 0,
+    "changedCount": 0
+  }
+}

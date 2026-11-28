@@ -1,0 +1,62 @@
+{
+  "events": 95,
+  "outcomes": {
+    "ok": 93,
+    "exceededCpu": 1,
+    "canceled": 1
+  },
+  "uncaughtExceptions": 1,
+  "scheduledEvents": [
+    {
+      "timestamp": 1795863902443,
+      "outcome": "ok",
+      "scriptName": "epomail",
+      "path": "",
+      "method": null,
+      "http": null,
+      "cron": "*/5 * * * *",
+      "exceptionCount": 0,
+      "logs": []
+    },
+    {
+      "timestamp": 1795864202422,
+      "outcome": "ok",
+      "scriptName": "epomail",
+      "path": "",
+      "method": null,
+      "http": null,
+      "cron": "*/5 * * * *",
+      "exceptionCount": 0,
+      "logs": []
+    },
+    {
+      "timestamp": 1795864502471,
+      "outcome": "ok",
+      "scriptName": "epomail",
+      "path": "",
+      "method": null,
+      "http": null,
+      "cron": "*/5 * * * *",
+      "exceptionCount": 0,
+      "logs": []
+    }
+  ],
+  "warningLogs": 6,
+  "errorLogs": 0,
+  "eventsWithErrors": [
+    {
+      "timestamp": 1795864005633,
+      "outcome": "exceededCpu",
+      "scriptName": "epomail",
+      "path": "/api/login",
+      "method": "POST",
+      "http": 503,
+      "cron": null,
+      "exceptionCount": 1,
+      "logs": []
+    }
+  ],
+  "controlledRetestStartedAt": "2026-11-28T11:10:18.468Z",
+  "exceededCpuAfterRetestStart": 0,
+  "canceledEventClassification": "One GET /login/logo.svg canceled during browser navigation, no exception"
+}

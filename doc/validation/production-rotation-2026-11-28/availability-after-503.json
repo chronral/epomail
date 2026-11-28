@@ -1,0 +1,18 @@
+[
+  {
+    "path": "/api/version",
+    "http": 200,
+    "ms": 6313,
+    "server": "cloudflare",
+    "contentType": "application/json",
+    "ray": "a618e9acfa7749d2-SJC"
+  },
+  {
+    "path": "/login/",
+    "http": 200,
+    "ms": 286,
+    "server": "cloudflare",
+    "contentType": "text/html",
+    "ray": "a618e9afadb849d2-SJC"
+  }
+]

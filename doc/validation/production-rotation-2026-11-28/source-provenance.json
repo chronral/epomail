@@ -1,0 +1,58 @@
+{
+  "deployedSha": "8032f74086d027c06bf500e4b50b2a74e4cd31e1",
+  "previousCiSha": "75197a0b7f8b56939e9b99fffe940ec416bfb8c5",
+  "applicationAndVerificationTreesIdentical": true,
+  "objects": [
+    {
+      "path": "mail-worker",
+      "baselineObject": "a2d30db57836c93ec0d97c074a55f43c19b536bf",
+      "deployedObject": "a2d30db57836c93ec0d97c074a55f43c19b536bf",
+      "identical": true
+    },
+    {
+      "path": "mail-vue",
+      "baselineObject": "d65ddf34ab1ac9b0914810852764a2705ec7b1bb",
+      "deployedObject": "d65ddf34ab1ac9b0914810852764a2705ec7b1bb",
+      "identical": true
+    },
+    {
+      "path": "temp_login_ui",
+      "baselineObject": "c1eda3c3dd108687f3de50ad6f439fdb71146cfa",
+      "deployedObject": "c1eda3c3dd108687f3de50ad6f439fdb71146cfa",
+      "identical": true
+    },
+    {
+      "path": "scripts",
+      "baselineObject": "cc53802c98a51387e0717af8322a44f244338a59",
+      "deployedObject": "cc53802c98a51387e0717af8322a44f244338a59",
+      "identical": true
+    },
+    {
+      "path": "tests",
+      "baselineObject": "801f73df71ba6e50f06c62c9d4d0ecc265aece9d",
+      "deployedObject": "801f73df71ba6e50f06c62c9d4d0ecc265aece9d",
+      "identical": true
+    },
+    {
+      "path": "package.json",
+      "baselineObject": "5eb03df088b0f7b7ed95ff3b9cc60b3c03461bf4",
+      "deployedObject": "5eb03df088b0f7b7ed95ff3b9cc60b3c03461bf4",
+      "identical": true
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "baselineObject": "63b6d672191f3abdbe490084f7b9aadef9e7133a",
+      "deployedObject": "63b6d672191f3abdbe490084f7b9aadef9e7133a",
+      "identical": true
+    }
+  ],
+  "freshRemoteCiRunForDeployedSha": false,
+  "localVerificationForDeployedSha": {
+    "workerTargetedTests": 66,
+    "fullstack": 24,
+    "browser": 37,
+    "privacy": 11,
+    "i18n": 3
+  },
+  "localBrowserCoverageLimit": "Repository local browser suite contains one mocked OAuth-bind callback subcase; live Production account test uses actual APIs without network mocks."
+}

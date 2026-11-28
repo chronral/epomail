@@ -1,0 +1,48 @@
+[
+  {
+    "path": "/",
+    "http": 200,
+    "ms": 6049,
+    "csp": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; font-src 'self' data: https:; connect-src 'self' https: wss:",
+    "scriptStrict": true,
+    "pass": true
+  },
+  {
+    "path": "/login/",
+    "http": 200,
+    "ms": 280,
+    "csp": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; font-src 'self' data: https:; connect-src 'self' https: wss:",
+    "scriptStrict": true,
+    "pass": true
+  },
+  {
+    "path": "/api/version",
+    "http": 200,
+    "ms": 246,
+    "csp": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; font-src 'self' data: https:; connect-src 'self' https: wss:",
+    "scriptStrict": true,
+    "version": {
+      "sha": "8032f74086d027c06bf500e4b50b2a74e4cd31e1",
+      "versionId": "7eab9386-cfb9-4e10-8edf-594e549a84a2"
+    },
+    "pass": true
+  },
+  {
+    "name": "webhook_missing_headers",
+    "http": 401,
+    "ms": 272,
+    "pass": true
+  },
+  {
+    "name": "webhook_oversize",
+    "http": 413,
+    "ms": 7779,
+    "pass": true
+  },
+  {
+    "name": "unsigned_attachment",
+    "http": 404,
+    "ms": 5962,
+    "pass": true
+  }
+]

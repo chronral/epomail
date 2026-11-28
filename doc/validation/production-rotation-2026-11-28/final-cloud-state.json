@@ -1,0 +1,170 @@
+{
+  "at": "2026-11-28T11:15:37.037Z",
+  "deploymentId": "249e9c69-e39a-4579-8829-0020f80e0147",
+  "versions": [
+    {
+      "version_id": "7eab9386-cfb9-4e10-8edf-594e549a84a2",
+      "percentage": 100
+    }
+  ],
+  "version": {
+    "sha": "8032f74086d027c06bf500e4b50b2a74e4cd31e1",
+    "versionId": "7eab9386-cfb9-4e10-8edf-594e549a84a2"
+  },
+  "http": 200,
+  "bindings": [
+    {
+      "name": "admin",
+      "type": "plain_text"
+    },
+    {
+      "name": "admin_initial_password",
+      "type": "secret_text"
+    },
+    {
+      "name": "ai",
+      "type": "ai"
+    },
+    {
+      "name": "ALLOW_URL_INIT",
+      "type": "plain_text"
+    },
+    {
+      "name": "assets",
+      "type": "assets"
+    },
+    {
+      "name": "CF_VERSION_METADATA",
+      "type": "version_metadata"
+    },
+    {
+      "name": "db",
+      "type": "d1",
+      "id": "542cbca1-fce5-41c5-93f2-c1d04fa919e8",
+      "database_id": "542cbca1-fce5-41c5-93f2-c1d04fa919e8"
+    },
+    {
+      "name": "domain",
+      "type": "json"
+    },
+    {
+      "name": "email_enc_key",
+      "type": "secret_text"
+    },
+    {
+      "name": "EMAIL_OUTBOUND_ENABLED",
+      "type": "plain_text"
+    },
+    {
+      "name": "ENABLE_PAT_ISSUANCE",
+      "type": "plain_text"
+    },
+    {
+      "name": "ENVIRONMENT",
+      "type": "plain_text"
+    },
+    {
+      "name": "init_secret",
+      "type": "secret_text"
+    },
+    {
+      "name": "jwt_secret",
+      "type": "secret_text"
+    },
+    {
+      "name": "kv",
+      "type": "kv_namespace",
+      "namespace_id": "e708c64d291e42c3a03b896914d42575"
+    },
+    {
+      "name": "MAIL_DB",
+      "type": "d1",
+      "id": "542cbca1-fce5-41c5-93f2-c1d04fa919e8",
+      "database_id": "542cbca1-fce5-41c5-93f2-c1d04fa919e8"
+    },
+    {
+      "name": "oauth_client_enc_key",
+      "type": "secret_text"
+    },
+    {
+      "name": "PBKDF2_WRITER_ITERATIONS",
+      "type": "plain_text"
+    },
+    {
+      "name": "PERSONAL_FORWARDING_ENABLED",
+      "type": "plain_text"
+    },
+    {
+      "name": "resend_webhook_secret",
+      "type": "secret_text"
+    },
+    {
+      "name": "scheduled_secret",
+      "type": "secret_text"
+    },
+    {
+      "name": "storage_enc_key",
+      "type": "secret_text"
+    },
+    {
+      "name": "totp_enc_key",
+      "type": "secret_text"
+    },
+    {
+      "name": "USER_DB",
+      "type": "d1",
+      "id": "542cbca1-fce5-41c5-93f2-c1d04fa919e8",
+      "database_id": "542cbca1-fce5-41c5-93f2-c1d04fa919e8"
+    }
+  ],
+  "flags": {
+    "ALLOW_URL_INIT": "false",
+    "EMAIL_OUTBOUND_ENABLED": "false",
+    "ENVIRONMENT": "production",
+    "PERSONAL_FORWARDING_ENABLED": "false"
+  },
+  "domains": [
+    "mail.epocanvas.com",
+    "mail.epomail.bond",
+    "mail.epomail.cyou"
+  ],
+  "roles": [
+    {
+      "role_id": 1,
+      "role_code": "user_base",
+      "is_default": 0
+    },
+    {
+      "role_id": 2,
+      "role_code": "visitor",
+      "is_default": 1
+    },
+    {
+      "role_id": 3,
+      "role_code": "user_lv0",
+      "is_default": 0
+    },
+    {
+      "role_id": 4,
+      "role_code": "user_lv1",
+      "is_default": 0
+    },
+    {
+      "role_id": 5,
+      "role_code": "moderator",
+      "is_default": 0
+    },
+    {
+      "role_id": 6,
+      "role_code": "master",
+      "is_default": 0
+    }
+  ],
+  "locks": 0,
+  "counts": {
+    "users": 124,
+    "accounts": 125,
+    "emails": 205,
+    "attachments": 2
+  }
+}

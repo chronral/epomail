@@ -1,0 +1,17 @@
+{
+  "at": "2026-11-28T11:01:35.260Z",
+  "oldDeploymentId": "d68c8695-dbfe-491e-bcdc-d39c215f55d3",
+  "oldVersionId": "f6a02306-836f-4cb4-9ec1-08ba85535eea",
+  "rotationDeploymentId": "9223c513-7642-4f5b-be08-23225d657cb2",
+  "rotationVersionId": "810abe97-5026-49fb-b18f-c27ea259be03",
+  "secretPutHttp": 200,
+  "wranglerReportedSuccess": true,
+  "cliExitedNaturally": false,
+  "cliRecovery": "Terminated completed CLI after confirming Cloudflare API 200 and active new version; no repeated secret mutation",
+  "randomBytes": 48,
+  "entropyBits": 384,
+  "fileMode": "0600",
+  "stdin": true,
+  "secretValuePrinted": false,
+  "candidateBeforeRotation": 403
+}

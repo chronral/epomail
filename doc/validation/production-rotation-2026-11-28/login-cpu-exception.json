@@ -1,0 +1,14 @@
+[
+  {
+    "at": 1795864005633,
+    "outcome": "exceededCpu",
+    "cpuTime": 1054,
+    "wallTime": 1270,
+    "exceptions": [
+      {
+        "name": "Error",
+        "message": "Worker exceeded CPU time limit."
+      }
+    ]
+  }
+]

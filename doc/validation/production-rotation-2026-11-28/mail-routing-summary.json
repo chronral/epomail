@@ -1,0 +1,30 @@
+[
+  {
+    "domain": "epomail.bond",
+    "enabled": true,
+    "status": "ready",
+    "catchAllEnabled": true,
+    "catchAllActions": [
+      {
+        "type": "worker",
+        "value": [
+          "epomail"
+        ]
+      }
+    ]
+  },
+  {
+    "domain": "epomail.cyou",
+    "enabled": true,
+    "status": "ready",
+    "catchAllEnabled": true,
+    "catchAllActions": [
+      {
+        "type": "worker",
+        "value": [
+          "epomail"
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,46 @@
+[
+  {
+    "label": "desktop",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "loginHttp": 200,
+    "downloadHttp": 200,
+    "downloadBytes": 54,
+    "downloadSha256": "21c842aa9420607be70321a5fc10dafd4a058ec2b6a5c835a5929c261d7dd19a",
+    "logoutHttp": 200,
+    "inbox": true,
+    "mailRead": true,
+    "attachmentMatches": true,
+    "noOverflow": true,
+    "consoleErrors": 7,
+    "cspViolations": 4,
+    "uncaughtExceptions": 0,
+    "ms": 17021,
+    "functionalPass": true,
+    "zeroErrorsPass": false
+  },
+  {
+    "label": "mobile",
+    "viewport": {
+      "width": 375,
+      "height": 812
+    },
+    "loginHttp": 200,
+    "downloadHttp": 200,
+    "downloadBytes": 54,
+    "downloadSha256": "21c842aa9420607be70321a5fc10dafd4a058ec2b6a5c835a5929c261d7dd19a",
+    "logoutHttp": 200,
+    "inbox": true,
+    "mailRead": true,
+    "attachmentMatches": true,
+    "noOverflow": true,
+    "consoleErrors": 7,
+    "cspViolations": 4,
+    "uncaughtExceptions": 0,
+    "ms": 21202,
+    "functionalPass": true,
+    "zeroErrorsPass": false
+  }
+]

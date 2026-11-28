@@ -1,0 +1,21 @@
+{
+  "checks": [
+    {
+      "domain": "epomail.bond",
+      "provider": "Resend",
+      "http": 400,
+      "ms": 5716,
+      "domainStatus": [],
+      "errorName": "validation_error"
+    },
+    {
+      "domain": "epomail.cyou",
+      "provider": "Resend",
+      "http": 400,
+      "ms": 967,
+      "domainStatus": [],
+      "errorName": "validation_error"
+    }
+  ],
+  "outboundSmoke": "No external message submitted; EMAIL_OUTBOUND_ENABLED remains false. External delivery not accepted."
+}

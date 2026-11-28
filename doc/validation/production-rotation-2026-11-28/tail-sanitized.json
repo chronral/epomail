@@ -1,0 +1,1085 @@
+[
+  {
+    "timestamp": 1795863895569,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/init",
+    "method": "POST",
+    "http": 409,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863902443,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "",
+    "method": null,
+    "http": null,
+    "cron": "*/5 * * * *",
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863894098,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/init",
+    "method": "POST",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863934681,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863934962,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863935234,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/version",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863935492,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/webhooks",
+    "method": "POST",
+    "http": 401,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": [
+      {
+        "level": "warn",
+        "status": 401
+      }
+    ]
+  },
+  {
+    "timestamp": 1795863943193,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/webhooks",
+    "method": "POST",
+    "http": 413,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": [
+      {
+        "level": "warn",
+        "status": 413
+      }
+    ]
+  },
+  {
+    "timestamp": 1795863922968,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/init",
+    "method": "POST",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863949239,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/oss/attachments/release-smoke-75197a0-absent.txt",
+    "method": "GET",
+    "http": 404,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863950451,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863950717,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/assets/index-ufFHTAk7.css",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863950739,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/assets/index-CW3urzio.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863951370,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/logo.svg",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863951430,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/assets/inter-latin-var-Dx4kXJAl.woff2",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863951427,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/assets/space-grotesk-latin-var-BhU9QXUp.woff2",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863951426,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/setting/websiteConfig",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863990370,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/version",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863991255,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/init",
+    "method": "POST",
+    "http": 403,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863997275,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/init",
+    "method": "POST",
+    "http": 403,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795863998772,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/login",
+    "method": "POST",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864003214,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/init/nonsecret-path-probe",
+    "method": "GET",
+    "http": 403,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864003400,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/user/list",
+    "method": "GET",
+    "http": 403,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": [
+      {
+        "level": "warn",
+        "status": 403,
+        "route": "/user/list",
+        "method": "GET"
+      }
+    ]
+  },
+  {
+    "timestamp": 1795864005633,
+    "outcome": "exceededCpu",
+    "scriptName": "epomail",
+    "path": "/api/login",
+    "method": "POST",
+    "http": 503,
+    "cron": null,
+    "exceptionCount": 1,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864086575,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/version",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864087002,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864202422,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "",
+    "method": null,
+    "http": null,
+    "cron": "*/5 * * * *",
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864218175,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/version",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864227030,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/login",
+    "method": "POST",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864230855,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/user/list",
+    "method": "GET",
+    "http": 403,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": [
+      {
+        "level": "warn",
+        "status": 403,
+        "route": "/user/list",
+        "method": "GET"
+      }
+    ]
+  },
+  {
+    "timestamp": 1795864233194,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/login",
+    "method": "POST",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864236373,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/user/list",
+    "method": "GET",
+    "http": 403,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": [
+      {
+        "level": "warn",
+        "status": 403,
+        "route": "/user/list",
+        "method": "GET"
+      }
+    ]
+  },
+  {
+    "timestamp": 1795864242348,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/account/add",
+    "method": "POST",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864243878,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/email/send",
+    "method": "POST",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864246695,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/email/send",
+    "method": "POST",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864247366,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/email/list",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864247847,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/email/attList",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864248182,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/oss-url/attachments/out-6dfdc24dac8f358229fb5ff564e32cb061ea176969a6bdb1a742152967601e96.txt",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864248542,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/oss/attachments/out-6dfdc24dac8f358229fb5ff564e32cb061ea176969a6bdb1a742152967601e96.txt",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864254647,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/oss/attachments/out-6dfdc24dac8f358229fb5ff564e32cb061ea176969a6bdb1a742152967601e96.txt",
+    "method": "GET",
+    "http": 404,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864255548,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/oss-url/attachments/out-6dfdc24dac8f358229fb5ff564e32cb061ea176969a6bdb1a742152967601e96.txt",
+    "method": "GET",
+    "http": 404,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864257352,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864257626,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/assets/index-CW3urzio.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864257638,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/assets/index-ufFHTAk7.css",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864258485,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/logo.svg",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864258495,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/assets/space-grotesk-latin-var-BhU9QXUp.woff2",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864258509,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/assets/inter-latin-var-Dx4kXJAl.woff2",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864258527,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/setting/websiteConfig",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864260790,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/login",
+    "method": "POST",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864263907,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/mail/u/0/",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864264193,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/loading-init.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864264191,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/assets/element-plus-BLV2bwe-.css",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864264196,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/assets/vue-vendor-AdEWhYsx.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864264193,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/assets/REDACTED.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864264204,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/theme-init.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864265159,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/registerSW.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864265897,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/setting/websiteConfig",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864266507,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/assets/day-C_CfS7_l.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864266518,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/assets/sanitize-svg-Du4jpGUr.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864266509,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/assets/REDACTED.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864266506,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/assets/login-CIjIiTJj.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864266506,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/assets/version-7oNjkss4.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864267958,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/tinymce/plugins/preview/plugin.min.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864268991,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/tinymce/css/index.css",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864269238,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/tinymce/plugins/emoticons/js/emojis.min.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864269609,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/oss/attachments/out-6dfdc24dac8f358229fb5ff564e32cb061ea176969a6bdb1a742152967601e96.txt",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864271569,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/registerSW.js",
+    "method": "GET",
+    "http": 304,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864273051,
+    "outcome": "canceled",
+    "scriptName": "epomail",
+    "path": "/login/logo.svg",
+    "method": "GET",
+    "http": null,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864273606,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864274196,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/assets/index-ufFHTAk7.css",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864274191,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/assets/index-CW3urzio.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864277251,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/logo.svg",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864277622,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/assets/space-grotesk-latin-var-BhU9QXUp.woff2",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864277626,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/setting/websiteConfig",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864277634,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/assets/inter-latin-var-Dx4kXJAl.woff2",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864279433,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/login",
+    "method": "POST",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864282252,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/mail/u/0/",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864282559,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/assets/element-plus-BLV2bwe-.css",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864282562,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/assets/index-BxWRSySE.css",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864282566,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/loading-init.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864282562,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/assets/index-CtJ1FJw5.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864283759,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/registerSW.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864286248,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/sw.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864286245,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/setting/websiteConfig",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864286839,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/assets/db-DBDnLxkf.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864287757,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/email/list",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864288870,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/tinymce/plugins/fullscreen/plugin.min.js",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864290008,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/tinymce/skins/ui/oxide/skin.min.css",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864290701,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/oss/attachments/out-6dfdc24dac8f358229fb5ff564e32cb061ea176969a6bdb1a742152967601e96.txt",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864291152,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/logout",
+    "method": "DELETE",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864293159,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/my/loginUserInfo",
+    "method": "GET",
+    "http": 401,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": [
+      {
+        "level": "warn",
+        "status": 401,
+        "route": "/my/loginUserInfo",
+        "method": "GET"
+      }
+    ]
+  },
+  {
+    "timestamp": 1795864293543,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864293963,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/login/assets/index-ufFHTAk7.css",
+    "method": "GET",
+    "http": 304,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864502471,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "",
+    "method": null,
+    "http": null,
+    "cron": "*/5 * * * *",
+    "exceptionCount": 0,
+    "logs": []
+  },
+  {
+    "timestamp": 1795864534562,
+    "outcome": "ok",
+    "scriptName": "epomail",
+    "path": "/api/version",
+    "method": "GET",
+    "http": 200,
+    "cron": null,
+    "exceptionCount": 0,
+    "logs": []
+  }
+]

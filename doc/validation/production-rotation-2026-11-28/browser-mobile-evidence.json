@@ -1,0 +1,78 @@
+{
+  "consoleErrors": [
+    "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' https://challenges.cloudflare.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked.",
+    "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' https://challenges.cloudflare.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked.",
+    "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' https://challenges.cloudflare.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked.",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "loginUserInfo error: AxiosError: Request failed with status code 401\n    at vm (https://mail.epocanvas.com/assets/vue-vendor-AdEWhYsx.js:6:12184)\n    at XMLHttpRequest.m (https://mail.epocanvas.com/assets/vue-vendor-AdEWhYsx.js:6:19583)\n    at Jn.request (https://mail.epocanvas.com/assets/vue-vendor-AdEWhYsx.js:8:2289)\n    at async Promise.all (index 1)\n    at async Zi (https://mail.epocanvas.com/assets/index-CtJ1FJw5.js:68:337788)\n    at async https://mail.epocanvas.com/assets/index-CtJ1FJw5.js:68:339805",
+    "websiteConfig failed: CanceledError: Session changed\n    at https://mail.epocanvas.com/assets/index-CtJ1FJw5.js:68:105095\n    at async Jn.request (https://mail.epocanvas.com/assets/vue-vendor-AdEWhYsx.js:8:2190)\n    at async Promise.all (index 0)\n    at async Zi (https://mail.epocanvas.com/assets/index-CtJ1FJw5.js:68:337788)\n    at async https://mail.epocanvas.com/assets/index-CtJ1FJw5.js:68:339805",
+    "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' https://challenges.cloudflare.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked."
+  ],
+  "errors": [],
+  "csp": [
+    {
+      "directive": "script-src-elem",
+      "blockedOrigin": "https://static.cloudflareinsights.com"
+    },
+    {
+      "directive": "script-src-elem",
+      "blockedOrigin": "https://static.cloudflareinsights.com"
+    },
+    {
+      "directive": "script-src-elem",
+      "blockedOrigin": "https://static.cloudflareinsights.com"
+    },
+    {
+      "directive": "script-src-elem",
+      "blockedOrigin": "https://static.cloudflareinsights.com"
+    }
+  ],
+  "api": [
+    {
+      "path": "/api/setting/websiteConfig",
+      "http": 200
+    },
+    {
+      "path": "/api/login",
+      "http": 200
+    },
+    {
+      "path": "/api/setting/websiteConfig",
+      "http": 200
+    },
+    {
+      "path": "/api/my/loginUserInfo",
+      "http": 200
+    },
+    {
+      "path": "/api/email/sidebarStats",
+      "http": 200
+    },
+    {
+      "path": "/api/email/list",
+      "http": 200
+    },
+    {
+      "path": "/api/oss-url/batch",
+      "http": 200
+    },
+    {
+      "path": "/api/logout",
+      "http": 200
+    },
+    {
+      "path": "/api/my/loginUserInfo",
+      "http": 401
+    },
+    {
+      "path": "/api/setting/websiteConfig",
+      "http": 200
+    }
+  ],
+  "consoleClassification": {
+    "cloudflareAnalyticsCsp": 4,
+    "expiredSessionProbeExpected401": 2,
+    "sessionChangeCancellation": 1
+  },
+  "logoutMethod": "DELETE /api/logout followed by reload of stale session to verify rejection and redirect; browser logout control was not clicked"
+}

@@ -1,0 +1,28 @@
+{
+  "writerIterations": 100000,
+  "limits": null,
+  "usageModel": "standard",
+  "passwordProfileCounts": [
+    {
+      "profile": "pbkdf2:100000:",
+      "users": 121
+    },
+    {
+      "profile": "pbkdf2:210000:",
+      "users": 4
+    }
+  ],
+  "baselinePasswordProfileCounts": [
+    {
+      "profile": "pbkdf2:100000:",
+      "users": 121
+    },
+    {
+      "profile": "pbkdf2:210000:",
+      "users": 3
+    }
+  ],
+  "fixtureFirstAttemptIterations": 210000,
+  "fixtureRetestIterations": 100000,
+  "productionPasswordPolicyChanged": false
+}

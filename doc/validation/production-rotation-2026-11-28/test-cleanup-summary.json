@@ -1,0 +1,300 @@
+{
+  "at": "2026-11-28T11:14:01.454Z",
+  "identities": [
+    {
+      "label": "B",
+      "userId": 10005,
+      "remaining": 0,
+      "tables": [
+        {
+          "table": "email",
+          "remaining": 0
+        },
+        {
+          "table": "star",
+          "remaining": 0
+        },
+        {
+          "table": "attachments",
+          "remaining": 0
+        },
+        {
+          "table": "user",
+          "remaining": 0
+        },
+        {
+          "table": "account",
+          "remaining": 0
+        },
+        {
+          "table": "role",
+          "remaining": 0
+        },
+        {
+          "table": "reg_key",
+          "remaining": 0
+        },
+        {
+          "table": "oauth",
+          "remaining": 0
+        },
+        {
+          "table": "oauth_grant",
+          "remaining": 0
+        },
+        {
+          "table": "audit_log",
+          "remaining": 0
+        },
+        {
+          "table": "notification_outbox",
+          "remaining": 0
+        },
+        {
+          "table": "audit_appeal",
+          "remaining": 0
+        },
+        {
+          "table": "object_deletion_queue",
+          "remaining": 0
+        },
+        {
+          "table": "oauth_bind_claim",
+          "remaining": 0
+        },
+        {
+          "table": "oauth_identity_audit",
+          "remaining": 0
+        },
+        {
+          "table": "one_time_exchange_code",
+          "remaining": 0
+        },
+        {
+          "table": "legal_acceptance",
+          "remaining": 0
+        },
+        {
+          "table": "ai_request_budget",
+          "remaining": 0
+        },
+        {
+          "table": "mail_receive_claim",
+          "remaining": 0
+        },
+        {
+          "table": "mail_outbound_task",
+          "remaining": 0
+        },
+        {
+          "table": "mail_local_delivery",
+          "remaining": 0
+        },
+        {
+          "table": "mail_forward_task",
+          "remaining": 0
+        },
+        {
+          "table": "mail_send_quota_reservation",
+          "remaining": 0
+        },
+        {
+          "table": "notice_delivery_receipt",
+          "remaining": 0
+        },
+        {
+          "table": "auth_security_operation",
+          "remaining": 0
+        },
+        {
+          "table": "auth_totp_replay",
+          "remaining": 0
+        },
+        {
+          "table": "rate_limit_counter",
+          "remaining": 0
+        },
+        {
+          "table": "user_session",
+          "remaining": 0
+        },
+        {
+          "table": "mail_forward_policy",
+          "remaining": 0
+        },
+        {
+          "table": "mail_welcome_receipt",
+          "remaining": 0
+        },
+        {
+          "table": "mail_global_receipt",
+          "remaining": 0
+        },
+        {
+          "table": "mail_global_audience",
+          "remaining": 0
+        },
+        {
+          "table": "session_revocation",
+          "remaining": 0
+        },
+        {
+          "table": "session_capacity",
+          "remaining": 0
+        }
+      ],
+      "kvKeysChecked": 10,
+      "kvAbsent": true,
+      "attachmentObjects": 0,
+      "ms": 72678
+    },
+    {
+      "label": "A",
+      "userId": 10004,
+      "remaining": 0,
+      "tables": [
+        {
+          "table": "email",
+          "remaining": 0
+        },
+        {
+          "table": "star",
+          "remaining": 0
+        },
+        {
+          "table": "attachments",
+          "remaining": 0
+        },
+        {
+          "table": "user",
+          "remaining": 0
+        },
+        {
+          "table": "account",
+          "remaining": 0
+        },
+        {
+          "table": "role",
+          "remaining": 0
+        },
+        {
+          "table": "reg_key",
+          "remaining": 0
+        },
+        {
+          "table": "oauth",
+          "remaining": 0
+        },
+        {
+          "table": "oauth_grant",
+          "remaining": 0
+        },
+        {
+          "table": "audit_log",
+          "remaining": 0
+        },
+        {
+          "table": "notification_outbox",
+          "remaining": 0
+        },
+        {
+          "table": "audit_appeal",
+          "remaining": 0
+        },
+        {
+          "table": "object_deletion_queue",
+          "remaining": 0
+        },
+        {
+          "table": "oauth_bind_claim",
+          "remaining": 0
+        },
+        {
+          "table": "oauth_identity_audit",
+          "remaining": 0
+        },
+        {
+          "table": "one_time_exchange_code",
+          "remaining": 0
+        },
+        {
+          "table": "legal_acceptance",
+          "remaining": 0
+        },
+        {
+          "table": "ai_request_budget",
+          "remaining": 0
+        },
+        {
+          "table": "mail_receive_claim",
+          "remaining": 0
+        },
+        {
+          "table": "mail_outbound_task",
+          "remaining": 0
+        },
+        {
+          "table": "mail_local_delivery",
+          "remaining": 0
+        },
+        {
+          "table": "mail_forward_task",
+          "remaining": 0
+        },
+        {
+          "table": "mail_send_quota_reservation",
+          "remaining": 0
+        },
+        {
+          "table": "notice_delivery_receipt",
+          "remaining": 0
+        },
+        {
+          "table": "auth_security_operation",
+          "remaining": 0
+        },
+        {
+          "table": "auth_totp_replay",
+          "remaining": 0
+        },
+        {
+          "table": "rate_limit_counter",
+          "remaining": 0
+        },
+        {
+          "table": "user_session",
+          "remaining": 0
+        },
+        {
+          "table": "mail_forward_policy",
+          "remaining": 0
+        },
+        {
+          "table": "mail_welcome_receipt",
+          "remaining": 0
+        },
+        {
+          "table": "mail_global_receipt",
+          "remaining": 0
+        },
+        {
+          "table": "mail_global_audience",
+          "remaining": 0
+        },
+        {
+          "table": "session_revocation",
+          "remaining": 0
+        },
+        {
+          "table": "session_capacity",
+          "remaining": 0
+        }
+      ],
+      "kvKeysChecked": 11,
+      "kvAbsent": true,
+      "attachmentObjects": 1,
+      "ms": 74580
+    }
+  ],
+  "allClean": true
+}

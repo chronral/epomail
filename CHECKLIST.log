@@ -1,3 +1,20 @@
+### Production init_secret 轮换、迁移锁验收与独立审计交接 (2026-11-28)
+*   **关联提交 (Git Commit)**: 部署源码 `8032f74086d027c06bf500e4b50b2a74e4cd31e1` (Short: `8032f74`)，分支 `fix/public-beta-audited-20261120`；本轮应用源码无改动。
+*   **部署环境 (Deployment)**: `生产 Cloudflare / https://mail.epocanvas.com`；Deployment ID: `249e9c69-e39a-4579-8829-0020f80e0147`；Version ID: `7eab9386-cfb9-4e10-8edf-594e549a84a2`，100% 流量。
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] 用户明确授权后生成 48 随机字节，仅 stdin 注入 production init_secret；0600 临时文件和含凭据风险的原始日志已删除。
+    - [x] 已执行 deploy:prod；Secret put 和 deploy CLI 均在成功后挂起，凭控制面/主站实证确认完成再终止，未伪记自然退出 0。
+    - [x] 6,339,148-byte D1 私密备份完整性检查 ok，记录 Time Travel bookmark；D1/KV、三个域名及其他 Secret 名称集合保持一致。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] 当前源码本地构建/Worker dry-run通过，专项66/66、全栈24/24、浏览器37/37、隐私11项、i18n三件套与secret scan通过。
+    - [x] /api/init 两次200（32.400s、25.640s），并发409；锁1→0；28关键表、15索引、6标准角色齐全。
+    - [x] 最终124用户/125邮箱/205邮件/2附件元数据；逐行检查身份、归属、正文及附件字段0删除/0改写。
+    - [x] 真实站内幂等、附件字节一致、裸访问404、跨账号签发404、桌面/移动登录阅读下载与会话撤销链路通过。
+    - [x] 两轮共4临时账号在finally物理清理，每账号34表残留0，相关KV与对象不存在；保留此前基线审计账号。
+    - [x] Tail 95事件、3次自然Cron成功；保留首次exceededCpu/503及静态资源canceled的原始事实，现行策略复测未再见CPU超限。
+    - [ ] 全链路无缺陷签收未通过：Cloudflare分析脚本CSP冲突；现存3个210k哈希账号有CPU风险；外部入站待实收；外发禁用且Resend只读校验400。
+*   **交接与证据**: `doc/PRODUCTION-INIT-ROTATION-2026-11-28.md`；`doc/validation/production-rotation-2026-11-28/`（脱敏JSON、截图及SHA-256清单）。
+
 ### Production 正式发布、平滑迁移与真实云端验收 (2026-11-27)
 *   **验收归档提交 (Acceptance Commit)**: `314afd1e389ad9ba85fd28afe064020645fa0eca` (Short: `314afd1`)，仅报告及脱敏证据，未作为应用版本部署。
 *   **关联提交 (Git Commit)**: 部署源码 `75197a0b7f8b56939e9b99fffe940ec416bfb8c5` (Short: `75197a0`)，分支 `fix/public-beta-audited-20261120`；发布前工作区干净，已推送。

@@ -1,0 +1,28 @@
+{
+  "initial": {
+    "http": 200,
+    "ms": 32400
+  },
+  "repeat": {
+    "http": 200,
+    "ms": 25640
+  },
+  "lockObserved": true,
+  "finalLocks": 0,
+  "concurrentRejection": 409,
+  "beforeCounts": {
+    "users": 124,
+    "accounts": 125,
+    "emails": 205,
+    "roles": 6
+  },
+  "afterCounts": {
+    "users": 124,
+    "accounts": 125,
+    "emails": 205,
+    "roles": 6
+  },
+  "tables": 28,
+  "indexes": 15,
+  "missing": []
+}
