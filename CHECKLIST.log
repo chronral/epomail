@@ -1,3 +1,17 @@
+### 修复 210k PBKDF2 登录 CPU 超限 (503 HTML)、加固登录非 JSON 响应解析与放行 Cloudflare Insights CSP (2026-11-29)
+*   **关联提交 (Git Commit)**: 部署源码 `c16e3360f1df876c92aff446194673cc6c98b72e` (Short: `c16e336`)，分支 `fix/public-beta-audited-20261120`。
+*   **部署环境 (Deployment)**: `生产 Cloudflare / https://mail.epocanvas.com`；Deployment ID: `430ac923-b336-438c-8e99-5b3f15faf00c`；Version ID: `88b92910-24e3-4e50-b31f-f3edeaeec4fb`（100% 流量）。
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] 线上根因实证：D1 全库 124 活跃用户中 121 个为 `pbkdf2:100000`、3 个为 `pbkdf2:210000`（`user_id=9, 133, 10000` 即 `audit-prod-a-7d81e4d30b59@epomail.bond`）；Observability 确认两次 `POST /api/login`（`2026-11-29T17:47:22.709Z` `cpuTimeMs=2060` 与 `17:47:30.428Z` `cpuTimeMs=10`）均触发 Worker `exceededCpu` 返回 HTTP 503 HTML（WAF 事件为 0，非路由落空），且 Cloudflare Edge 对 `WebCrypto` 与 `node:crypto.pbkdf2` 均硬限制 `<=100000`。
+    - [x] Wasm 加速与存量自动收敛迁移：新增预编译 8,096-byte `pbkdf2-sha256.wasm`（原生 `i32.rotr` 硬件指令 + 65,536 轮协作切片），将线上 210k 登录总 CPU 从 `2,060ms` 降至 `173–217ms`；在 `wrangler.toml` 固化 `PBKDF2_WRITER_ITERATIONS="100000"`，并使 `>100k` 账号密码验证通过后自动重盐迁移至 `pbkdf2:100000`（保持 `auth_version` 不变）。
+    - [x] 登录前端非 JSON 响应防御：新增 `temp_login_ui/src/app/http-response.ts` 校验 `Content-Type` 与安全 JSON 解析，补齐六语言友好错误词条（`serviceUnavailable`/`rateLimited`/`accessBlocked`/`unexpectedServerResponse`/`networkUnavailable`），彻底杜绝裸露 `Unexpected token '<'`。
+    - [x] CSP 放行 Cloudflare Web Analytics：因当前 API Token 无 Account RUM 写权限（HTTP 403 code 10000 / 405），在 Worker 默认 CSP `script-src` 显式放行 `https://static.cloudflareinsights.com`（保持无 `unsafe-inline`/`unsafe-eval`）。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] 本地构建与打包核验：`temp_login_ui` 构建通过 (2.54s)，`mail-vue` 构建通过 (14.41s)，Worker dry-run 与 `candidate-package.test.mjs` 通过。
+    - [x] 自动化测试套件：`temp_login_ui` typecheck + 单测 36/36、`test-pbkdf2-cloud-compat.mjs` 43/43、`pbkdf2-cooperative.test.mjs` 7/7、Worker 核心单测 10 文件 157/157、`oauth-bind-login-ui-e2e.mjs` 15/15、`fullstack-smoke.mjs` 24/24、`fullstack-browser-e2e.mjs` 37/37 全绿；i18n 四件套与 secret scan 零异常。
+    - [x] 生产真栈与浏览器实测：`/api/version` HTTP 200 匹配 `c16e336`；`user_id=10000` 完整 210k 派生返回 JSON（173ms CPU）且重置限流计数为 0；临时 `210k` 账号 API 与 Chromium 真实登录 `/login/ -> /mail/u/0/#inbox` 均返回 HTTP 200 `application/json`（182ms / 217ms CPU）并自动迁移至 `pbkdf2:100000`，登录页与收件箱 Console error = 0、CSP violation = 0。
+    - [x] 零假数据残留：临时验证用户 `998210` 在 `finally` 物理清理完毕，生产库精确保持 124 用户 / 125 邮箱 / 207 邮件 / 2 附件，`user_id=10000` 原密码与状态零改动。
+
 ### Production init_secret 轮换、迁移锁验收与独立审计交接 (2026-11-28)
 *   **验收归档提交 (Acceptance Commit)**: `fbd081116bc5153bd9a34e263095362c7de79b7c` (Short: `fbd0811`)，仅报告及脱敏证据；生产应用仍为本条列出的部署源码。
 *   **关联提交 (Git Commit)**: 部署源码 `8032f74086d027c06bf500e4b50b2a74e4cd31e1` (Short: `8032f74`)，分支 `fix/public-beta-audited-20261120`；本轮应用源码无改动。
