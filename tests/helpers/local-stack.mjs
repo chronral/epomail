@@ -113,7 +113,7 @@ export async function writeLocalConfig(directory, workerDir, assetsDir = path.jo
 			rules: [{ type: 'ESModule', globs: ['bundle/**/*.js', ...(profileRequests ? ['profile-local-worker.mjs'] : [])], fallthrough: true }]
 		} : {}),
 		compatibility_date: '2025-06-04',
-		compatibility_flags: ['nodejs_als'],
+		compatibility_flags: ['nodejs_compat'],
 		send_metrics: false,
 		assets: {
 			binding: 'assets',

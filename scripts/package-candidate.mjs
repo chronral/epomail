@@ -86,7 +86,8 @@ function staticInputs() {
 verifyCheckout();
 if (existsSync(dest)) throw new Error('Choose a new candidate output directory');
 const rawFiles = regularTree(worker);
-if (!rawFiles.includes('index.js') || !rawFiles.includes('index.js.map') || rawFiles.some(file => !['index.js', 'index.js.map', 'README.md'].includes(file))) {
+const isBundledWasm = file => /^[0-9a-f]{40}-pbkdf2-sha256\.wasm$/.test(file);
+if (!rawFiles.includes('index.js') || !rawFiles.includes('index.js.map') || rawFiles.some(file => !['index.js', 'index.js.map', 'README.md'].includes(file) && !isBundledWasm(file))) {
   throw new Error('Unexpected Wrangler outputs');
 }
 const allStatic = regularTree(dist);
@@ -101,6 +102,9 @@ try {
   mkdirSync(path.join(stage, 'bundle'), { recursive: true });
   mkdirSync(publish);
   copyFileSync(path.join(worker, 'index.js'), path.join(stage, 'bundle/index.js'));
+  for (const wasmFile of rawFiles.filter(isBundledWasm)) {
+    copyFileSync(path.join(worker, wasmFile), path.join(stage, 'bundle', wasmFile));
+  }
   writeFileSync(path.join(stage, 'bundle/index.js.map'), canonicalMap(path.join(worker, 'index.js.map')));
   writeFileSync(path.join(stage, 'wrangler.toml'), candidateConfig(readFileSync(path.join(root, 'mail-worker/wrangler.toml'), 'utf8')));
   writeFileSync(path.join(stage, 'SOURCE_SHA'), expectedSha + '\n');

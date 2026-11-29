@@ -29,6 +29,11 @@ import { useRegistrationLegal } from "../../use-registration-legal";
 import { RegistrationNotice } from "./RegistrationNotice";
 import { persistLoginSession } from '../../session';
 import {
+  parseAuthJsonResponse,
+  resolveAuthFailureMessage,
+  resolveNon200JsonFallbackReason,
+} from "../../http-response.ts";
+import {
   buildOAuthBindPayload,
   classifyBindPolicyError,
   classifyBindResponse,
@@ -744,15 +749,23 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       try {
         sessionStorage.setItem('epo_oauth_state', clientState);
       } catch (_) {}
-      const res = await fetch(`/api/oauth/authorize/${provider.key}?redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(clientState)}`);
-      const data = await res.json().catch(() => null);
-      if (data && data.code === 200 && data.data?.url) {
+      const res = await fetch(`/api/oauth/authorize/${provider.key}?redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(clientState)}`, {
+        headers: { 'Accept-Language': lang }
+      });
+      const parsed = await parseAuthJsonResponse(res);
+      if (!parsed.ok) {
+        setErrorMsg(resolveAuthFailureMessage(parsed.reason, t));
+        return;
+      }
+      const data = parsed.data;
+      if (data.code === 200 && data.data?.url) {
         window.location.href = data.data.url;
       } else {
-        setErrorMsg((data && data.message) || tr('oauthComingSoon'));
+        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, data.message || data.msg, data.errorCode);
+        setErrorMsg(fallbackReason ? resolveAuthFailureMessage(fallbackReason, t) : ((data.message || data.msg) || tr('oauthComingSoon')));
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message || tr('oauthComingSoon'));
+    } catch {
+      setErrorMsg(resolveAuthFailureMessage('network_error', t));
     }
   };
 
@@ -1092,11 +1105,24 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
 
     fetch('/api/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Accept-Language': lang },
       body: JSON.stringify({ email, password, secPayload, deviceTag, trustedDeviceToken })
     })
     .then(async (res) => {
-      const data = await res.json();
+      const parsed = await parseAuthJsonResponse(res);
+      if (!parsed.ok) {
+        setStatus("idle");
+        setErrorMsg(resolveAuthFailureMessage(parsed.reason, t));
+        cameraState.authErrorOpacity = 1;
+        cameraState.shakeIntensity = 20;
+        canvasRef.current?.burst({
+          strength: 3,
+          color: "#eab308",
+        });
+        return;
+      }
+
+      const data = parsed.data;
       if (data.code === 200) {
         // Check if 2FA is required
         if (data.data?.mfaRequired || data.mfaRequired) {
@@ -1108,7 +1134,11 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         saveLoginSessionAndRedirect(data, false);
       } else {
         setStatus("idle");
-        const mappedError = mapErrorMessage(data.message || data.msg);
+        const rawErrMsg = data.message || data.msg;
+        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode);
+        const mappedError = fallbackReason
+          ? resolveAuthFailureMessage(fallbackReason, t)
+          : (rawErrMsg ? mapErrorMessage(rawErrMsg) : tr('invalidCredentials'));
         setErrorMsg(mappedError || tr('invalidCredentials'));
 
         cameraState.authErrorOpacity = 1;
@@ -1120,9 +1150,15 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         });
       }
     })
-    .catch((err) => {
+    .catch(() => {
       setStatus("idle");
-      setErrorMsg((t('linkErrorPrefix')) + (err.message || err));
+      setErrorMsg(resolveAuthFailureMessage('network_error', t));
+      cameraState.authErrorOpacity = 1;
+      cameraState.shakeIntensity = 20;
+      canvasRef.current?.burst({
+        strength: 3,
+        color: "#eab308",
+      });
     });
   };
 
@@ -1471,7 +1507,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
 
     fetch('/api/login/totp', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Accept-Language': lang },
       body: JSON.stringify({
         tempToken,
         code,
@@ -1481,7 +1517,20 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       })
     })
     .then(async (res) => {
-      const data = await res.json();
+      const parsed = await parseAuthJsonResponse(res);
+      if (!parsed.ok) {
+        setStatus("idle");
+        setErrorMsg(resolveAuthFailureMessage(parsed.reason, t));
+        cameraState.authErrorOpacity = 1;
+        cameraState.shakeIntensity = 18;
+        canvasRef.current?.burst({
+          strength: 2.2,
+          color: "purple",
+        });
+        return;
+      }
+
+      const data = parsed.data;
       if (data.code === 200) {
         if (data.data?.stepUpRequired && data.data?.step === 2) {
           setStatus("idle");
@@ -1518,7 +1567,11 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         handleLoginSuccess(data);
       } else {
         setStatus("idle");
-        const errorText = mapErrorMessage(data.message || data.msg);
+        const rawErrMsg = data.message || data.msg;
+        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode);
+        const errorText = fallbackReason
+          ? resolveAuthFailureMessage(fallbackReason, t)
+          : mapErrorMessage(rawErrMsg);
         setErrorMsg(errorText);
 
         // 空间物理联动：抖动 + 错误光斑 + 粒子消散
@@ -1540,9 +1593,11 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         }, 380);
       }
     })
-    .catch((err) => {
+    .catch(() => {
       setStatus("idle");
-      setErrorMsg((t('verifyErrorPrefix')) + (err.message || err));
+      setErrorMsg(resolveAuthFailureMessage('network_error', t));
+      cameraState.authErrorOpacity = 1;
+      cameraState.shakeIntensity = 18;
     });
   };
 
@@ -1607,21 +1662,41 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       const authenticatorData = bufferToBase64(credential.response.authenticatorData);
       const signature = bufferToBase64(credential.response.signature);
 
-      const res = await fetch('/api/login/totp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tempToken,
-          isPasskey: true,
-          credentialId: credential.id,
-          clientDataJSON,
-          authenticatorData,
-          signature,
-          rememberDevice: Boolean(rememberDevice),
-          deviceTag: getOrGenerateDeviceTag()
-        })
-      });
-      const data = await res.json();
+      let res: Response;
+      try {
+        res = await fetch('/api/login/totp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept-Language': lang },
+          body: JSON.stringify({
+            tempToken,
+            isPasskey: true,
+            credentialId: credential.id,
+            clientDataJSON,
+            authenticatorData,
+            signature,
+            rememberDevice: Boolean(rememberDevice),
+            deviceTag: getOrGenerateDeviceTag()
+          })
+        });
+      } catch {
+        setStatus("idle");
+        setErrorMsg(resolveAuthFailureMessage('network_error', t));
+        cameraState.authErrorOpacity = 1;
+        cameraState.shakeIntensity = 18;
+        return;
+      }
+
+      const parsed = await parseAuthJsonResponse(res);
+      if (!parsed.ok) {
+        setStatus("idle");
+        setErrorMsg(resolveAuthFailureMessage(parsed.reason, t));
+        cameraState.authErrorOpacity = 1;
+        cameraState.shakeIntensity = 18;
+        canvasRef.current?.burst({ color: "purple", strength: 2.2 });
+        return;
+      }
+
+      const data = parsed.data;
       if (data.code === 200) {
         if (data.data?.stepUpRequired && data.data?.step === 2) {
           setStatus("idle");
@@ -1654,17 +1729,19 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         handleLoginSuccess(data);
       } else {
         setStatus("idle");
-        setErrorMsg(mapErrorMessage(data.message || data.msg));
+        const rawErrMsg = data.message || data.msg;
+        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode);
+        setErrorMsg(fallbackReason ? resolveAuthFailureMessage(fallbackReason, t) : mapErrorMessage(rawErrMsg));
         cameraState.authErrorOpacity = 1;
         cameraState.shakeIntensity = 18;
         canvasRef.current?.burst({ color: "purple", strength: 2.2 });
       }
     } catch (err: any) {
       setStatus("idle");
-      if (err.name === 'NotAllowedError') {
+      if (err?.name === 'NotAllowedError') {
         setErrorMsg(t('passkeyCancelledOrNotAllowed'));
       } else {
-        setErrorMsg(err.message || (t('securityKeyFailed')));
+        setErrorMsg(t('securityKeyFailed'));
       }
     }
   };

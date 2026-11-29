@@ -73,7 +73,7 @@ test('config uses only local dummy bindings and absolute repository assets; each
 			assert.ok(entry.includes(JSON.stringify(path.join(workerDir, 'src/index.js').replaceAll('\\', '/'))));
 			assert.ok(entry.includes("Object.defineProperty(globalThis, 'fetch'"));
 			assert.ok(entry.includes('writable: false, configurable: false'));
-		assert.deepEqual(config.compatibility_flags, ['nodejs_als']);
+		assert.deepEqual(config.compatibility_flags, ['nodejs_compat']);
 		assert.equal(config.assets.directory, path.join(workerDir, 'dist'));
 		assert.equal(config.assets.run_worker_first, true);
 		assert.deepEqual(config.d1_databases, [{

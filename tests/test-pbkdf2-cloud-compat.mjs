@@ -201,6 +201,12 @@ async function main() {
 		const stored210k = await mk(210000);
 		const upFrom210 = await saltHashUtils.verifyPasswordWithUpgrade(PWD, salt, stored210k, { PBKDF2_WRITER_ITERATIONS: '400000' });
 		assert.strictEqual(upFrom210.needsUpgrade, true, 'higher target flags 210k for upgrade (bounded by 840000)');
+		const downTo100k = await saltHashUtils.verifyPasswordWithUpgrade(PWD, salt, stored210k, { PBKDF2_WRITER_ITERATIONS: '100000' });
+		assert.strictEqual(downTo100k.isValid, true);
+		assert.strictEqual(downTo100k.needsUpgrade, true, 'WebCrypto 100k writer policy flags legacy 210k hash for convergent rehash');
+		const wrong210k = await saltHashUtils.verifyPasswordWithUpgrade(PWD + '!', salt, stored210k, { PBKDF2_WRITER_ITERATIONS: '100000' });
+		assert.strictEqual(wrong210k.isValid, false);
+		assert.strictEqual(wrong210k.needsUpgrade, false, 'wrong password on 210k must never flag migration');
 	});
 
 	console.log(`\n${failed.length === 0 ? 'ALL GREEN' : 'HAS FAILURES'}: ${passed} passed, ${failed.length} failed`);

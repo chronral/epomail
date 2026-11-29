@@ -520,6 +520,43 @@ try {
       }
     });
   }
+
+  for (const [locale, expectedToast] of [
+    ['zh-CN', '服务暂时繁忙，请稍后重试'],
+    ['en-US', 'Service is temporarily busy, please try again shortly']
+  ]) {
+    await scenario(`login form renders friendly localized alert on 503 HTML response (${locale})`, async () => {
+      const context = await browser.newContext({ locale });
+      const page = await context.newPage();
+      try {
+        await page.route('**/api/**', (route) => {
+          const url = new URL(route.request().url());
+          if (url.pathname === '/api/setting/websiteConfig') {
+            return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(websiteConfig()) });
+          }
+          if (url.pathname === '/api/login' && route.request().method() === 'POST') {
+            return route.fulfill({
+              status: 503,
+              contentType: 'text/html; charset=UTF-8',
+              body: '<!DOCTYPE html><html><head><title>Worker exceeded resource limits</title></head><body>Error 1102</body></html>'
+            });
+          }
+          return route.fulfill({ status: 404, contentType: 'application/json', body: '{"code":404}' });
+        });
+        await page.goto(`${base}/login/`);
+        await page.fill('input[type="email"]', 'user@example.com');
+        await page.fill('input[type="password"]', 'TestPass#123');
+        await page.click('button[type="submit"]');
+        const alert = page.locator('[role="alert"]');
+        await alert.waitFor({ timeout: 5000 });
+        const text = (await alert.textContent()) || '';
+        assert.equal(text.trim(), expectedToast);
+        assert.doesNotMatch(text, /Unexpected token|<!DOCTYPE|is not valid JSON/i);
+      } finally {
+        await context.close();
+      }
+    });
+  }
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

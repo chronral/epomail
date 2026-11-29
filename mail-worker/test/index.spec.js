@@ -26,7 +26,7 @@ it('enforces the same strict script CSP on API and frontend responses', async ()
 		}, {});
 		const directive = response.headers.get('Content-Security-Policy').split(';').map(value => value.trim())
 			.find(value => value.startsWith('script-src '));
-		expect(directive).toBe("script-src 'self' https://challenges.cloudflare.com");
+		expect(directive).toBe("script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com");
 	}
 });
 

@@ -7,7 +7,7 @@
 		"dev": "wrangler dev --config wrangler-dev.toml",
 		"test": "vitest run",
 		"test:serial": "vitest run --maxWorkers=1",
-		"test:unit": "vitest run test/security-hardening.spec.js test/totp-backend-fixes.spec.js test/email-ingest.spec.js test/webhook-ingress.spec.js test/object-ownership.spec.js test/index.spec.js test/external-timeouts.spec.js test/migration-safety.spec.js test/i18n-request-isolation.spec.js",
+		"test:unit": "vitest run test/security-hardening.spec.js test/totp-backend-fixes.spec.js test/email-ingest.spec.js test/webhook-ingress.spec.js test/object-ownership.spec.js test/index.spec.js test/external-timeouts.spec.js test/migration-safety.spec.js test/i18n-request-isolation.spec.js test/pbkdf2-210k-login.spec.js",
 		"test:integration": "vitest run",
 		"test:mailjet": "node test-mailjet.js",
 		"deploy": "node ./require-deploy-env.mjs",

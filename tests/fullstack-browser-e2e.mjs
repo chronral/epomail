@@ -350,7 +350,7 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 	check('login CSP permits self and Turnstile without inline scripts or eval', () => {
 		const directive = loginResponse.headers()['content-security-policy'].split(';').map(item => item.trim())
 			.find(item => item.startsWith('script-src '));
-		assert.equal(directive, "script-src 'self' https://challenges.cloudflare.com");
+		assert.equal(directive, "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com");
 	});
 	await page.waitForSelector('input[type="email"]', { timeout: 30000 });
 	await page.fill('input[type="email"]', 'admin@example.com');

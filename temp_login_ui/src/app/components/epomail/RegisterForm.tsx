@@ -8,6 +8,11 @@ import { createT, resolveAuthLang } from "../../i18n/authLocale";
 import { registrationErrorKey } from "../../registration-legal";
 import { useRegistrationLegal } from "../../use-registration-legal";
 import { RegistrationNotice } from "./RegistrationNotice";
+import {
+  parseAuthJsonResponse,
+  resolveAuthFailureMessage,
+  resolveNon200JsonFallbackReason,
+} from "../../http-response.ts";
 
 interface RegisterFormProps {
   canvasRef: React.RefObject<CanvasHandle | null>;
@@ -297,7 +302,17 @@ export function RegisterForm({ canvasRef, onSwitch, sysConfig: propsSysConfig }:
       }),
     })
       .then(async (res) => {
-        const data = await res.json();
+        const parsed = await parseAuthJsonResponse(res);
+        if (!parsed.ok) {
+          setStatus("idle");
+          setErrorMsg(resolveAuthFailureMessage(parsed.reason, t));
+          cameraState.authErrorOpacity = 1;
+          cameraState.shakeIntensity = 20;
+          canvasRef.current?.burst({ strength: 3, color: "#eab308" });
+          return;
+        }
+
+        const data = parsed.data;
         if (data.code === 200) {
           setStatus("success");
           cameraState.authSuccessOpacity = 1;
@@ -326,6 +341,14 @@ export function RegisterForm({ canvasRef, onSwitch, sysConfig: propsSysConfig }:
             return;
           }
           const rawErrMsg = data.message || data.msg || "";
+          const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode);
+          if (fallbackReason) {
+            setErrorMsg(resolveAuthFailureMessage(fallbackReason, t));
+            cameraState.authErrorOpacity = 1;
+            cameraState.shakeIntensity = 20;
+            canvasRef.current?.burst({ strength: 3, color: "#eab308" });
+            return;
+          }
           let friendlyMsg = rawErrMsg;
 
           // Map backend translation keys
@@ -356,9 +379,12 @@ export function RegisterForm({ canvasRef, onSwitch, sysConfig: propsSysConfig }:
           canvasRef.current?.burst({ strength: 3, color: "#eab308" });
         }
       })
-      .catch((err) => {
+      .catch(() => {
         setStatus("idle");
-        setErrorMsg(t('networkErrorPrefix') + (err.message || err));
+        setErrorMsg(resolveAuthFailureMessage('network_error', t));
+        cameraState.authErrorOpacity = 1;
+        cameraState.shakeIntensity = 20;
+        canvasRef.current?.burst({ strength: 3, color: "#eab308" });
       });
   };
 

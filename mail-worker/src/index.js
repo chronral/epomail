@@ -41,7 +41,7 @@ const DEFAULT_SECURITY_HEADERS = {
 		"form-action 'self'",
 		"img-src 'self' data: blob: https:",
 		"style-src 'self' 'unsafe-inline'",
-		"script-src 'self' https://challenges.cloudflare.com",
+		"script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
 		"frame-src 'self' https://challenges.cloudflare.com",
 		"font-src 'self' data: https:",
 		"connect-src 'self' https: wss:"

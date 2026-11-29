@@ -1,7 +1,7 @@
 name = "epomail-unit-test"
 main = "src/index.js"
 compatibility_date = "2025-03-10"
-compatibility_flags = ["nodejs_als"]
+compatibility_flags = ["nodejs_compat"]
 
 [[d1_databases]]
 binding = "db"
