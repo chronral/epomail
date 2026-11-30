@@ -1,3 +1,17 @@
+### 加固 210k PBKDF2 全场景自动收敛（含 2FA）、清空 temp_login_ui 裸 json() 解析、拦截陈旧静态分包 HTML 回退并重发生产验收 (2026-11-29)
+*   **关联提交 (Git Commit)**: 部署源码 `45e75d6974fa2a18b64f87a3e355ee4d3f733a89` (Short: `45e75d6`)，分支 `fix/public-beta-audited-20261120`（叠加底层 Wasm 加速提交 `c16e336`）。
+*   **部署环境 (Deployment)**: `生产 Cloudflare / https://mail.epocanvas.com`；Deployment ID: `c038defa-7278-4bda-bebf-59ae141d137e`；Version ID: `4e0cdcc2-0e77-4b1f-89f9-f3b594370609`（100% 流量）。
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] 线上根因完整实证闭环：生产 D1 共 124 活跃账号（121 个 `pbkdf2:100000`、3 个 `pbkdf2:210000`：`user_id=9, 133, 10000` 即 `audit-prod-a-7d81e4d30b59@epomail.bond`）；Observability 与 Zone GraphQL 证实故障时两次 `POST /api/login`（`17:47:22.709Z` `cpuMs=2060`、`17:47:30.428Z` `cpuMs=10`）均因纯 JS 210k PBKDF2 触发 Worker `exceededCpu` 返回 HTTP 503 `text/html`（WAF 拦截数为 0，非路由落空），旧前端未校验 `Content-Type` 直接 `res.json()` 抛出 `Link error: Unexpected token '<'`。
+    - [x] Wasm PBKDF2 兼容与全场景自动收敛迁移：通过预编译 `pbkdf2-sha256.wasm` 在 Cloudflare Edge 原生 100k 上限之外提供无损 210k 验证，并将 `lazyMigratePassword` 前移至密码验证通过点（先于 MFA 二次挑战提前返回且保持 `auth_version` 不变），使全部 3 个 `210k` 存量账号（无论是否启用 2FA）首次密码校验通过即自动重盐收敛至 `pbkdf2:100000`。
+    - [x] 登录子应用零裸 `.json()` 与非 2xx 兜底闭环：将 `temp_login_ui` 剩余全部接口读取（`App`、`AuthForm` OAuth exchange/bind/userInfo、`RegisterForm`、`useRegistrationLegal`）统一接入 `parseAuthJsonResponse`，扩充 `resolveNon200JsonFallbackReason` 覆盖 401/403/404/5xx 非业务响应，六语言友好提示彻底阻断 `Unexpected token '<'`；同时在 Hono CORS 白名单放行 `Accept-Language`。
+    - [x] 静态分包防 HTML 回退与 CSP 放行：对缺失的 `/assets/*` 与 `/login/assets/*` 指纹资源返回 HTTP 404 `text/plain`（消除 `single-page-application` 回退 `200 text/html`）；Worker 默认 CSP `script-src` 显式放行 `https://static.cloudflareinsights.com`（严守无 `unsafe-inline`/`unsafe-eval`）。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] 本地构建核验：`temp_login_ui` 构建通过 (3.13s)，`mail-vue` 构建通过 (16.47s)，Worker production dry-run 通过。
+    - [x] 自动化测试套件：`temp_login_ui` typecheck + 单测 36/36、`oauth-bind-login-ui-e2e.mjs` 17/17、`test-pbkdf2-cloud-compat.mjs` 43/43、Node 打包/栈/PBKDF2 33/33、Worker `test:unit` 10 文件 159/159 + 认证专项 74/74、`fullstack-smoke.mjs` 24/24、`fullstack-browser-e2e.mjs` 37/37 全绿；i18n 四门禁与 secret scan 零异常。
+    - [x] 浏览器与生产全真栈实测：`/api/version` HTTP 200 匹配 `45e75d6` 与 `4e0cdcc2`；缺失旧分包 `/login/assets/index-DX-nxn_D.js` 返回 HTTP 404 `text/plain`；`user_id=10000` 线上实测完整 210k 派生耗时 `cpuMs=141` 返回 `application/json` 且清空探测计数；同构 `user_lv1` 临时 `210k` 账号实测 API 登录（HTTP 200 JSON，`cpuMs=179`）与真实 Chromium `/login/ -> /mail/u/0/#inbox` 登录（HTTP 200 JSON，`cpuMs=258`）均自动迁移至 `pbkdf2:100000`，Console error = 0、CSP violation = 0、pageerror = 0。
+    - [x] 零假数据残留：临时验证用户 `998212` 经 `finally` 跨全表与 KV 物理删除，生产库精确保持 124 活跃用户 / 125 活跃邮箱，`user_id=10000` 密码、状态及失败计数（0）零改动。
+
 ### 修复 210k PBKDF2 登录 CPU 超限 (503 HTML)、加固登录非 JSON 响应解析与放行 Cloudflare Insights CSP (2026-11-29)
 *   **关联提交 (Git Commit)**: 部署源码 `c16e3360f1df876c92aff446194673cc6c98b72e` (Short: `c16e336`)，分支 `fix/public-beta-audited-20261120`。
 *   **部署环境 (Deployment)**: `生产 Cloudflare / https://mail.epocanvas.com`；Deployment ID: `430ac923-b336-438c-8e99-5b3f15faf00c`；Version ID: `88b92910-24e3-4e50-b31f-f3edeaeec4fb`（100% 流量）。
