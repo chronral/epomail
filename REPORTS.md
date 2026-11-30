@@ -1,3 +1,7 @@
+### Development branch audit and UI repairs (2026-11-30)
+
+Audited upstream `4fff19c28674622d1d355b66bb19db9eedb51a6c`. Local UI repairs and the release-runbook correction are in `1bafd24301d8d803b9a005fca62ab64e8ecaa650`. The report includes desktop and mobile Chromium walkthroughs, open attachment and delivery-status defects, local load measurements, and staging acceptance criteria. [Audit and repair plan](doc/MAIL-AUDIT-2026-11-30.md)
+
 ### Production 初始化密钥轮换与云端验收专项 (2026-11-28)
 *   **验收归档提交 (Acceptance Commit)**: `fbd081116bc5153bd9a34e263095362c7de79b7c` (Short: `fbd0811`)，仅报告及脱敏证据；生产应用仍为本条列出的部署源码。
 *   **关联提交 (Git Commit)**: 部署源码 `8032f74086d027c06bf500e4b50b2a74e4cd31e1` (Short: `8032f74`)。

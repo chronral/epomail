@@ -1,0 +1,476 @@
+[
+  {
+    "source": {
+      "mode": "extracted-archive",
+      "sourceSha": "4fff19c28674622d1d355b66bb19db9eedb51a6c",
+      "bundleSha256": "8b7491aa49db0afd8a201c4473b29bc29003642229d509187c61c8119505432d"
+    },
+    "configuration": {
+      "soakMs": 60000,
+      "profile": "limited-beta"
+    },
+    "slo": {
+      "readP95": {
+        "status": "pass",
+        "pass": true,
+        "p95": 32.11,
+        "thresholdMs": 2000,
+        "missingKinds": []
+      },
+      "auth": {
+        "p95": 102.98,
+        "thresholdMs": 8000,
+        "elapsedMs": 474,
+        "pass": true,
+        "status": "positive-login-bounded-five-requests"
+      }
+    },
+    "cleanup": {
+      "processTreeStopped": true,
+      "temporaryDirectoryRemoved": true
+    },
+    "stages": [
+      {
+        "name": "baseline",
+        "concurrency": 1,
+        "requests": 20,
+        "success": 18,
+        "expected4xx": 2,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 36.34,
+        "sampleRatio": 1
+      },
+      {
+        "name": "ramp-1",
+        "concurrency": 1,
+        "requests": 40,
+        "success": 35,
+        "expected4xx": 5,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 35.18,
+        "sampleRatio": 1
+      },
+      {
+        "name": "ramp-2",
+        "concurrency": 2,
+        "requests": 80,
+        "success": 70,
+        "expected4xx": 10,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 35.34,
+        "sampleRatio": 1
+      },
+      {
+        "name": "ramp-4",
+        "concurrency": 4,
+        "requests": 160,
+        "success": 140,
+        "expected4xx": 20,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 36.17,
+        "sampleRatio": 1
+      },
+      {
+        "name": "burst",
+        "concurrency": 4,
+        "requests": 40,
+        "success": 35,
+        "expected4xx": 5,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 38.76,
+        "sampleRatio": 1
+      },
+      {
+        "name": "recovery",
+        "concurrency": 2,
+        "requests": 20,
+        "success": 18,
+        "expected4xx": 2,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 35.29,
+        "sampleRatio": 1
+      },
+      {
+        "name": "soak",
+        "concurrency": 4,
+        "requests": 480,
+        "success": 420,
+        "expected4xx": 60,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 43.2,
+        "sampleRatio": 1
+      }
+    ]
+  },
+  {
+    "source": {
+      "mode": "extracted-archive",
+      "sourceSha": "4fff19c28674622d1d355b66bb19db9eedb51a6c",
+      "bundleSha256": "8b7491aa49db0afd8a201c4473b29bc29003642229d509187c61c8119505432d"
+    },
+    "configuration": {
+      "soakMs": 60000,
+      "profile": "capacity"
+    },
+    "slo": {
+      "readP95": {
+        "status": "pass",
+        "pass": true,
+        "p95": 531.62,
+        "thresholdMs": 2000,
+        "missingKinds": []
+      },
+      "auth": {
+        "p95": 156.12,
+        "thresholdMs": 8000,
+        "elapsedMs": 561,
+        "pass": true,
+        "status": "positive-login-bounded-five-requests"
+      }
+    },
+    "cleanup": {
+      "processTreeStopped": true,
+      "temporaryDirectoryRemoved": true
+    },
+    "stages": [
+      {
+        "name": "baseline",
+        "concurrency": 1,
+        "requests": 20,
+        "success": 18,
+        "expected4xx": 2,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 52.71,
+        "sampleRatio": 1
+      },
+      {
+        "name": "ramp-1",
+        "concurrency": 1,
+        "requests": 40,
+        "success": 35,
+        "expected4xx": 5,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 61.88,
+        "sampleRatio": 1
+      },
+      {
+        "name": "ramp-4",
+        "concurrency": 4,
+        "requests": 160,
+        "success": 140,
+        "expected4xx": 20,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 54.75,
+        "sampleRatio": 1
+      },
+      {
+        "name": "ramp-8",
+        "concurrency": 8,
+        "requests": 320,
+        "success": 280,
+        "expected4xx": 40,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 50.01,
+        "sampleRatio": 1
+      },
+      {
+        "name": "ramp-16",
+        "concurrency": 16,
+        "requests": 640,
+        "success": 560,
+        "expected4xx": 80,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 62.75,
+        "sampleRatio": 1
+      },
+      {
+        "name": "ramp-32",
+        "concurrency": 32,
+        "requests": 1121,
+        "success": 981,
+        "expected4xx": 140,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 655.68,
+        "sampleRatio": 0.876
+      },
+      {
+        "name": "burst",
+        "concurrency": 32,
+        "requests": 160,
+        "success": 140,
+        "expected4xx": 20,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 46.55,
+        "sampleRatio": 1
+      },
+      {
+        "name": "recovery",
+        "concurrency": 2,
+        "requests": 20,
+        "success": 18,
+        "expected4xx": 2,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 38.85,
+        "sampleRatio": 1
+      },
+      {
+        "name": "soak",
+        "concurrency": 8,
+        "requests": 1920,
+        "success": 1680,
+        "expected4xx": 240,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 39.68,
+        "sampleRatio": 1
+      }
+    ]
+  },
+  {
+    "source": {
+      "mode": "extracted-archive",
+      "sourceSha": "4fff19c28674622d1d355b66bb19db9eedb51a6c",
+      "bundleSha256": "8b7491aa49db0afd8a201c4473b29bc29003642229d509187c61c8119505432d"
+    },
+    "configuration": {
+      "soakMs": 60000,
+      "profile": "capacity"
+    },
+    "slo": {
+      "readP95": {
+        "status": "pass",
+        "pass": true,
+        "p95": 497.11,
+        "thresholdMs": 2000,
+        "missingKinds": []
+      },
+      "auth": {
+        "p95": 95.45,
+        "thresholdMs": 8000,
+        "elapsedMs": 464,
+        "pass": true,
+        "status": "positive-login-bounded-five-requests"
+      }
+    },
+    "cleanup": {
+      "processTreeStopped": true,
+      "temporaryDirectoryRemoved": true
+    },
+    "stages": [
+      {
+        "name": "baseline",
+        "concurrency": 1,
+        "requests": 20,
+        "success": 18,
+        "expected4xx": 2,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 35.39,
+        "sampleRatio": 1
+      },
+      {
+        "name": "ramp-1",
+        "concurrency": 1,
+        "requests": 40,
+        "success": 35,
+        "expected4xx": 5,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 42.31,
+        "sampleRatio": 1
+      },
+      {
+        "name": "ramp-4",
+        "concurrency": 4,
+        "requests": 160,
+        "success": 140,
+        "expected4xx": 20,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 36.77,
+        "sampleRatio": 1
+      },
+      {
+        "name": "ramp-8",
+        "concurrency": 8,
+        "requests": 320,
+        "success": 280,
+        "expected4xx": 40,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 35.55,
+        "sampleRatio": 1
+      },
+      {
+        "name": "ramp-16",
+        "concurrency": 16,
+        "requests": 640,
+        "success": 560,
+        "expected4xx": 80,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 41.76,
+        "sampleRatio": 1
+      },
+      {
+        "name": "ramp-32",
+        "concurrency": 32,
+        "requests": 1214,
+        "success": 1063,
+        "expected4xx": 151,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 606.54,
+        "sampleRatio": 0.948
+      },
+      {
+        "name": "burst",
+        "concurrency": 32,
+        "requests": 160,
+        "success": 140,
+        "expected4xx": 20,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 29.71,
+        "sampleRatio": 1
+      },
+      {
+        "name": "recovery",
+        "concurrency": 2,
+        "requests": 20,
+        "success": 18,
+        "expected4xx": 2,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 32.83,
+        "sampleRatio": 1
+      },
+      {
+        "name": "soak",
+        "concurrency": 8,
+        "requests": 1920,
+        "success": 1680,
+        "expected4xx": 240,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "timeouts": 0,
+        "transportErrors": 0,
+        "contractFailures": 0,
+        "operationFailures": 0,
+        "p95Ms": 33.6,
+        "sampleRatio": 1
+      }
+    ]
+  }
+]

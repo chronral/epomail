@@ -1,3 +1,9 @@
+### Mailbox keyboard access, responsive layout and candidate runbook (2026-11-30)
+* Application commit `1bafd24301d8d803b9a005fca62ab64e8ecaa650` (`1bafd24`).
+* Isolated local Worker with D1 and KV. Verified the login modal, search Tab behavior, mobile drawer, reading-pane resize, keyboard opening of message subjects, and accessible compose controls.
+* Built both frontends and the Worker, verified the packaged JS and Wasm against the staging dry run, and passed 24 smoke and 42 browser checks on the repaired archive. The test harness removed temporary accounts and storage on shutdown.
+* [Audit findings and release plan](doc/MAIL-AUDIT-2026-11-30.md)
+
 ### 加固 210k PBKDF2 全场景自动收敛（含 2FA）、清空 temp_login_ui 裸 json() 解析、拦截陈旧静态分包 HTML 回退并重发生产验收 (2026-11-29)
 *   **关联提交 (Git Commit)**: 部署源码 `45e75d6974fa2a18b64f87a3e355ee4d3f733a89` (Short: `45e75d6`)，分支 `fix/public-beta-audited-20261120`（叠加底层 Wasm 加速提交 `c16e336`）。
 *   **部署环境 (Deployment)**: `生产 Cloudflare / https://mail.epocanvas.com`；Deployment ID: `c038defa-7278-4bda-bebf-59ae141d137e`；Version ID: `4e0cdcc2-0e77-4b1f-89f9-f3b594370609`（100% 流量）。
