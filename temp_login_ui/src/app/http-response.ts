@@ -129,26 +129,47 @@ export function resolveAuthFailureMessage(
 export function resolveNon200JsonFallbackReason(
   status: number,
   rawMsg: unknown,
-  errorCode?: unknown
+  errorCode?: unknown,
+  envelopeCode?: unknown
 ): AuthHttpFailureReason | null {
+  const trimmed = typeof rawMsg === 'string' ? rawMsg.trim() : '';
+
   if (errorCode === 'rate_limited' || status === 429) {
-    if (typeof rawMsg !== 'string' || !rawMsg.trim() || /^tooManyRequests$/i.test(rawMsg.trim())) {
+    if (!trimmed || /^(tooManyRequests|Too Many Requests|Rate limit exceeded)/i.test(trimmed)) {
       return 'rate_limited';
     }
   }
   if (errorCode === 'INTERNAL_SERVER_ERROR' || errorCode === 'rate_limit_unavailable') {
     return 'service_unavailable';
   }
-  if (typeof rawMsg === 'string') {
-    const trimmed = rawMsg.trim();
+  if (trimmed) {
     if (/^<!doctype\b|^<html\b|Unexpected token\b|is not valid JSON/i.test(trimmed)) {
       return status >= 500 && status <= 599 ? 'service_unavailable' : 'unexpected_response';
     }
-    if (status >= 500 && status <= 599 && /^Internal Server Error$/i.test(trimmed)) {
+    if (
+      status >= 500 &&
+      status <= 599 &&
+      /^(Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout|Worker exceeded|Origin DNS error)/i.test(trimmed)
+    ) {
       return 'service_unavailable';
     }
-  } else if (status >= 500 && status <= 599) {
+    return null;
+  }
+
+  if (status >= 500 && status <= 599) {
     return 'service_unavailable';
+  }
+  if (status === 401 || status === 403) {
+    return 'access_blocked';
+  }
+  if (status >= 400) {
+    if (status === 400 && envelopeCode === 400) {
+      return null;
+    }
+    return 'unexpected_response';
+  }
+  if (envelopeCode === undefined) {
+    return 'unexpected_response';
   }
   return null;
 }

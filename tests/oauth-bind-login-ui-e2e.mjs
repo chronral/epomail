@@ -521,11 +521,37 @@ try {
     });
   }
 
-  for (const [locale, expectedToast] of [
-    ['zh-CN', '服务暂时繁忙，请稍后重试'],
-    ['en-US', 'Service is temporarily busy, please try again shortly']
+  for (const [locale, status, contentType, body, expectedToast] of [
+    [
+      'zh-CN',
+      503,
+      'text/html; charset=UTF-8',
+      '<!DOCTYPE html><html><head><title>Worker exceeded resource limits</title></head><body>Error 1102</body></html>',
+      '服务暂时繁忙，请稍后重试'
+    ],
+    [
+      'en-US',
+      503,
+      'text/html; charset=UTF-8',
+      '<!DOCTYPE html><html><head><title>Worker exceeded resource limits</title></head><body>Error 1102</body></html>',
+      'Service is temporarily busy, please try again shortly'
+    ],
+    [
+      'zh-CN',
+      403,
+      'text/html; charset=UTF-8',
+      '<!DOCTYPE html><html><head><title>Just a moment...</title></head><body>Challenge</body></html>',
+      '请求被安全策略拦截，请刷新页面后重试'
+    ],
+    [
+      'zh-CN',
+      200,
+      'text/html; charset=UTF-8',
+      '<!DOCTYPE html><html><body><div id="app"></div></body></html>',
+      '服务响应异常，请刷新页面或稍后重试'
+    ]
   ]) {
-    await scenario(`login form renders friendly localized alert on 503 HTML response (${locale})`, async () => {
+    await scenario(`login form renders friendly localized alert on ${status} HTML response (${locale})`, async () => {
       const context = await browser.newContext({ locale });
       const page = await context.newPage();
       try {
@@ -535,11 +561,7 @@ try {
             return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(websiteConfig()) });
           }
           if (url.pathname === '/api/login' && route.request().method() === 'POST') {
-            return route.fulfill({
-              status: 503,
-              contentType: 'text/html; charset=UTF-8',
-              body: '<!DOCTYPE html><html><head><title>Worker exceeded resource limits</title></head><body>Error 1102</body></html>'
-            });
+            return route.fulfill({ status, contentType, body });
           }
           return route.fulfill({ status: 404, contentType: 'application/json', body: '{"code":404}' });
         });
@@ -551,7 +573,7 @@ try {
         await alert.waitFor({ timeout: 5000 });
         const text = (await alert.textContent()) || '';
         assert.equal(text.trim(), expectedToast);
-        assert.doesNotMatch(text, /Unexpected token|<!DOCTYPE|is not valid JSON/i);
+        assert.doesNotMatch(text, /Unexpected token|<!DOCTYPE|is not valid JSON|Link error/i);
       } finally {
         await context.close();
       }

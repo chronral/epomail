@@ -7,17 +7,20 @@ import { PassingPlanets } from "./components/epomail/PassingPlanets";
 import { cameraState, updateCameraPhysics } from "./components/epomail/cameraStore";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { resolveAuthLang } from "./i18n/authLocale";
+import { parseAuthJsonResponse } from "./http-response.ts";
 
 // 站点配置整页只需拉取一次，登录/注册视图切换不再重复请求
 let sysConfigPromise: Promise<any> | null = null;
 function loadSysConfig(): Promise<any> {
   if (!sysConfigPromise) {
     sysConfigPromise = fetch('/api/setting/websiteConfig')
-      .then(r => (r.ok ? r.json() : null))
-      .then(data => (data && data.code === 200 ? data.data : null))
-      .catch(e => {
+      .then(async (r) => {
+        if (!r.ok) return null;
+        const parsed = await parseAuthJsonResponse(r);
+        return parsed.ok && parsed.data.code === 200 ? parsed.data.data : null;
+      })
+      .catch(() => {
         sysConfigPromise = null;
-        console.error(e);
         return null;
       });
   }

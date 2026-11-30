@@ -678,13 +678,22 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       setStatus("warping");
       fetch('/api/oauth/exchange', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept-Language': lang },
         body: JSON.stringify({ code: oauthCode })
       })
-        .then(r => r.json())
-        .then(async res => {
+        .then(async (r) => {
+          const parsedExchange = await parseAuthJsonResponse(r);
+          if (!parsedExchange.ok) {
+            setStatus("idle");
+            setErrorMsg(resolveAuthFailureMessage(parsedExchange.reason, t));
+            return;
+          }
+          const res = parsedExchange.data;
           if (!res || res.code !== 200 || !res.data) {
-            throw new Error('OAuth exchange failed');
+            const fallbackReason = resolveNon200JsonFallbackReason(parsedExchange.status, res?.message || res?.msg, res?.errorCode, res?.code);
+            setStatus("idle");
+            setErrorMsg(fallbackReason ? resolveAuthFailureMessage(fallbackReason, t) : tr('opFailed'));
+            return;
           }
           if (res.data.isRestricted && res.data.restrictedToken) {
             try {
@@ -702,13 +711,24 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
             return;
           }
           if (!res.data.token) {
-            throw new Error('OAuth exchange failed');
+            setStatus("idle");
+            setErrorMsg(tr('opFailed'));
+            return;
           }
-          const userRes = await fetch('/api/user/info', {
-            headers: { token: res.data.token }
-          }).then(r => r.json());
+          const rawUserRes = await fetch('/api/user/info', {
+            headers: { token: res.data.token, 'Accept-Language': lang }
+          });
+          const parsedUser = await parseAuthJsonResponse(rawUserRes);
+          if (!parsedUser.ok) {
+            setStatus("idle");
+            setErrorMsg(resolveAuthFailureMessage(parsedUser.reason, t));
+            return;
+          }
+          const userRes = parsedUser.data;
           if (!userRes || userRes.code !== 200) {
-            throw new Error('OAuth session lookup failed');
+            setStatus("idle");
+            setErrorMsg(tr('opFailed'));
+            return;
           }
           const targetU = storeSession(res.data.token, userRes.data || {});
 
@@ -724,7 +744,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         })
         .catch(() => {
           setStatus("idle");
-          setErrorMsg(tr('opFailed'));
+          setErrorMsg(resolveAuthFailureMessage('network_error', t));
         });
     } else if (oauthErr) {
       window.history.replaceState({}, '', window.location.pathname);
@@ -761,7 +781,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       if (data.code === 200 && data.data?.url) {
         window.location.href = data.data.url;
       } else {
-        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, data.message || data.msg, data.errorCode);
+        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, data.message || data.msg, data.errorCode, data.code);
         setErrorMsg(fallbackReason ? resolveAuthFailureMessage(fallbackReason, t) : ((data.message || data.msg) || tr('oauthComingSoon')));
       }
     } catch {
@@ -1135,7 +1155,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       } else {
         setStatus("idle");
         const rawErrMsg = data.message || data.msg;
-        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode);
+        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode, data.code);
         const mappedError = fallbackReason
           ? resolveAuthFailureMessage(fallbackReason, t)
           : (rawErrMsg ? mapErrorMessage(rawErrMsg) : tr('invalidCredentials'));
@@ -1352,9 +1372,23 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         headers: { 'Content-Type': 'application/json', 'Accept-Language': lang },
         body: JSON.stringify(buildOAuthBindPayload(bindContext, { email: cleanEmail, code: bindCode }, acceptance))
       });
-      data = await res.json().catch(() => null);
+      const parsedBind = await parseAuthJsonResponse(res);
+      if (!parsedBind.ok) {
+        setStatus('idle');
+        setErrorMsg(resolveAuthFailureMessage(parsedBind.reason, t));
+        cameraState.authErrorOpacity = 1;
+        cameraState.shakeIntensity = 20;
+        canvasRef.current?.burst({ strength: 3, color: '#eab308' });
+        return;
+      }
+      data = parsedBind.data;
     } catch (_) {
-      data = null;
+      setStatus('idle');
+      setErrorMsg(resolveAuthFailureMessage('network_error', t));
+      cameraState.authErrorOpacity = 1;
+      cameraState.shakeIntensity = 20;
+      canvasRef.current?.burst({ strength: 3, color: '#eab308' });
+      return;
     }
 
     const outcome = classifyBindResponse(data);
@@ -1454,9 +1488,11 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
     }
 
     try {
-      const userRes = await fetch('/api/user/info', {
-        headers: { token: payload.token }
-      }).then(r => r.json()).catch(() => null);
+      const rawUserRes = await fetch('/api/user/info', {
+        headers: { token: payload.token, 'Accept-Language': lang }
+      });
+      const parsedUser = await parseAuthJsonResponse(rawUserRes);
+      const userRes = parsedUser.ok ? parsedUser.data : null;
       const uInfo = userRes && userRes.code === 200 ? (userRes.data || {}) : {};
 
       setBindContext(null);
@@ -1568,7 +1604,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       } else {
         setStatus("idle");
         const rawErrMsg = data.message || data.msg;
-        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode);
+        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode, data.code);
         const errorText = fallbackReason
           ? resolveAuthFailureMessage(fallbackReason, t)
           : mapErrorMessage(rawErrMsg);
@@ -1730,7 +1766,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       } else {
         setStatus("idle");
         const rawErrMsg = data.message || data.msg;
-        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode);
+        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode, data.code);
         setErrorMsg(fallbackReason ? resolveAuthFailureMessage(fallbackReason, t) : mapErrorMessage(rawErrMsg));
         cameraState.authErrorOpacity = 1;
         cameraState.shakeIntensity = 18;

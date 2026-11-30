@@ -724,10 +724,13 @@ const loginService = {
 				await incrementFail();
 				throw new BizError(t('IncorrectPwd'));
 			}
-			// 收尾轮扩展：needsUpgrade 涵盖 legacy SHA-256 与低迭代 PBKDF2（如历史 100,000 次），
-			// 两者都在完整登录成功后经 lazyMigratePassword 重哈希至当前 PBKDF2_ITERATIONS（210,000）；
-			// needsUpgrade 仅在 isValid 时为 true，校验失败的请求永远不会触发升级。
+			// needsUpgrade 涵盖 legacy SHA-256、低迭代 PBKDF2 以及 >100k 存量哈希向 PBKDF2_WRITER_ITERATIONS(100,000) 的收敛迁移；
+			// 在密码核验通过后（含进入 2FA 二次挑战前）立即原子重盐落库且保持 auth_version 不变，确保开启 2FA 的 210k 账号也能一次收敛。
 			isLegacy = checkResult.needsUpgrade === true;
+			if (isLegacy && inputPassword && userRow.status !== userConst.status.BAN) {
+				await this.lazyMigratePassword(c, userRow, inputPassword);
+				isLegacy = false;
+			}
 		}
 
 		// Check if TOTP 2FA or Security Key is enabled

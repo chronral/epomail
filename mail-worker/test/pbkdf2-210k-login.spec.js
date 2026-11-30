@@ -126,4 +126,46 @@ describe('PBKDF2 210k Wasm verification and convergent 100k migration', () => {
 		const secondJson = await secondRes.json();
 		expect(secondJson.code).toBe(200);
 	});
+
+	it('convergently migrates pbkdf2:210000 to pbkdf2:100000 even when TOTP 2FA challenge is triggered, without invalidating tempToken auth_version', async () => {
+		const { salt: initialSalt, hash: initial210kHash } = await cryptoUtils.hashPassword(TEST_PWD, {
+			PBKDF2_WRITER_ITERATIONS: '210000'
+		});
+		await env.kv.put('setting:', JSON.stringify({
+			allMailMode: 0,
+			defaultStorageQuotaMb: 500,
+			userByoStorage: 1,
+			totpEnabled: 1
+		}));
+
+		await env.db.prepare(
+			'INSERT INTO user (user_id, email, password, salt, status, is_del, type, auth_version, totp_enabled, totp_secret) VALUES (?, ?, ?, ?, 0, 0, 1, 5, 1, ?)'
+		).bind(UID_210K, EMAIL_210K, initial210kHash, initialSalt, 'JBSWY3DPEHPK3PXP').run();
+		await env.db.prepare(
+			'INSERT INTO account (user_id, email, name, status, is_del) VALUES (?, ?, ?, 0, 0)'
+		).bind(UID_210K, EMAIL_210K, 'legacy-210k-user').run();
+
+		const prodLikeEnv = {
+			...env,
+			PBKDF2_WRITER_ITERATIONS: '100000',
+			ENVIRONMENT: 'test'
+		};
+
+		const mfaStepRes = await worker.fetch(new Request('https://example.com/api/login', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', 'Accept-Language': 'zh' },
+			body: JSON.stringify({ email: EMAIL_210K, password: TEST_PWD })
+		}), prodLikeEnv, { waitUntil: () => {} });
+		expect(mfaStepRes.status).toBe(200);
+		const mfaJson = await mfaStepRes.json();
+		expect(mfaJson.code).toBe(200);
+		expect(mfaJson.data?.mfaRequired).toBe(true);
+		expect(typeof mfaJson.data?.tempToken).toBe('string');
+
+		const migratedRow = await env.db.prepare('SELECT password, salt, auth_version FROM user WHERE user_id = ?')
+			.bind(UID_210K).first();
+		expect(migratedRow.password.startsWith('pbkdf2:100000:')).toBe(true);
+		expect(migratedRow.salt).not.toBe(initialSalt);
+		expect(migratedRow.auth_version).toBe(5);
+	});
 });

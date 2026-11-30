@@ -42,6 +42,7 @@ app.use('*', cors({
 	origin: resolveCorsOrigin,
 	allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
 	allowHeaders: [
+		'Accept-Language',
 		'Content-Type',
 		'Authorization',
 		'token',

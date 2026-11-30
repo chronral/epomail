@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AuthLang } from './i18n/authLocale';
 import { buildTermsAcceptance, readRegistrationPolicy, registrationErrorKey } from './registration-legal';
+import { parseAuthJsonResponse } from './http-response.ts';
 
 /** Used only by new-account forms; never gates password/OAuth sign-in. */
 export function useRegistrationLegal(config: unknown, lang: AuthLang, active = true) {
@@ -56,7 +57,8 @@ export function useRegistrationLegal(config: unknown, lang: AuthLang, active = t
       const response = await fetch('/api/setting/websiteConfig', {
         cache: 'no-store', headers: { Accept: 'application/json' }, signal: controller.signal
       });
-      const envelope = response.ok ? await response.json() : null;
+      const parsed = response.ok ? await parseAuthJsonResponse(response) : null;
+      const envelope = parsed && parsed.ok ? parsed.data : null;
       if (!envelope || envelope.code !== 200 || !envelope.data
           || typeof envelope.data !== 'object' || Array.isArray(envelope.data)) throw new Error('configuration unavailable');
       if (mounted.current && id === requestId.current) {

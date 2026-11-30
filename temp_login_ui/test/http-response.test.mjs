@@ -105,11 +105,19 @@ test('parseAuthJsonResponse preserves structured 200 and non-2xx BizError JSON p
   assert.equal(resolveNon200JsonFallbackReason(biz400.status, biz400.data.message, biz400.data.errorCode), null);
 });
 
-test('resolveNon200JsonFallbackReason maps raw server 500/503/429 internal messages to friendly reasons', () => {
-  assert.equal(resolveNon200JsonFallbackReason(500, 'Internal Server Error', 'INTERNAL_SERVER_ERROR'), 'service_unavailable');
-  assert.equal(resolveNon200JsonFallbackReason(503, 'Rate limit storage is unavailable', 'rate_limit_unavailable'), 'service_unavailable');
-  assert.equal(resolveNon200JsonFallbackReason(429, '', 'rate_limited'), 'rate_limited');
-  assert.equal(resolveNon200JsonFallbackReason(503, '<!DOCTYPE html>', undefined), 'service_unavailable');
+test('resolveNon200JsonFallbackReason maps raw server 500/503/429 internal and non-2xx messages to friendly reasons', () => {
+  assert.equal(resolveNon200JsonFallbackReason(500, 'Internal Server Error', 'INTERNAL_SERVER_ERROR', 500), 'service_unavailable');
+  assert.equal(resolveNon200JsonFallbackReason(502, 'Bad Gateway', undefined, undefined), 'service_unavailable');
+  assert.equal(resolveNon200JsonFallbackReason(503, 'Worker exceeded resource limits', undefined, undefined), 'service_unavailable');
+  assert.equal(resolveNon200JsonFallbackReason(503, 'Rate limit storage is unavailable', 'rate_limit_unavailable', 503), 'service_unavailable');
+  assert.equal(resolveNon200JsonFallbackReason(429, '', 'rate_limited', 429), 'rate_limited');
+  assert.equal(resolveNon200JsonFallbackReason(429, 'Too Many Requests', undefined, undefined), 'rate_limited');
+  assert.equal(resolveNon200JsonFallbackReason(503, '<!DOCTYPE html>', undefined, undefined), 'service_unavailable');
+  assert.equal(resolveNon200JsonFallbackReason(403, undefined, undefined, undefined), 'access_blocked');
+  assert.equal(resolveNon200JsonFallbackReason(404, undefined, undefined, 404), 'unexpected_response');
+  assert.equal(resolveNon200JsonFallbackReason(200, undefined, undefined, undefined), 'unexpected_response');
+  assert.equal(resolveNon200JsonFallbackReason(400, undefined, undefined, 400), null);
+  assert.equal(resolveNon200JsonFallbackReason(200, undefined, undefined, 400), null);
   assert.equal(classifyNonJsonStatus(524), 'service_unavailable');
 });
 

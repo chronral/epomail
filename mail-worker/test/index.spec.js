@@ -30,6 +30,23 @@ it('enforces the same strict script CSP on API and frontend responses', async ()
 	}
 });
 
+it('returns HTTP 404 instead of SPA index.html when a fingerprinted /assets/ or /login/assets/ bundle is missing', async () => {
+	for (const staleBundle of ['/login/assets/index-stale.js', '/assets/index-stale.css']) {
+		const response = await worker.fetch(new Request(`https://example.com${staleBundle}`), {
+			...env,
+			assets: {
+				fetch: async () => new Response('<!DOCTYPE html><html></html>', {
+					status: 200,
+					headers: { 'Content-Type': 'text/html; charset=utf-8' }
+				})
+			}
+		}, {});
+		expect(response.status).toBe(404);
+		expect(response.headers.get('Content-Type')).toContain('text/plain');
+		expect(response.headers.get('Cache-Control')).toBe('no-store');
+	}
+});
+
 describe('Public object storage isolation', () => {
 	async function cleanup() {
 		await env.db.prepare('DELETE FROM user WHERE user_id = 1').run();

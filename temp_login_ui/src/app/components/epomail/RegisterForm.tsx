@@ -146,7 +146,11 @@ export function RegisterForm({ canvasRef, onSwitch, sysConfig: propsSysConfig }:
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
     fetch("/api/setting/websiteConfig", { cache: 'no-store', signal: controller.signal })
-      .then((res) => res.ok ? res.json() : null)
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const parsed = await parseAuthJsonResponse(res);
+        return parsed.ok ? parsed.data : null;
+      })
       .then((data) => {
         if (active) setSysConfig(data?.code === 200 && data.data && !Array.isArray(data.data)
           && typeof data.data === 'object' ? data.data : null);
@@ -341,7 +345,7 @@ export function RegisterForm({ canvasRef, onSwitch, sysConfig: propsSysConfig }:
             return;
           }
           const rawErrMsg = data.message || data.msg || "";
-          const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode);
+          const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode, data.code);
           if (fallbackReason) {
             setErrorMsg(resolveAuthFailureMessage(fallbackReason, t));
             cameraState.authErrorOpacity = 1;
