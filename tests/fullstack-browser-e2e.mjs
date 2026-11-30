@@ -447,6 +447,18 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 	await menuToggle.click();
 	const openDrawerInert = await drawer.evaluate(el => el.inert);
 	const backgroundInert = await page.locator('.main-container').evaluate(el => el.inert);
+	const blockedCompose = await page.locator('.compose-fab').evaluate(button => {
+		button.focus();
+		return document.activeElement !== button;
+	});
+	check('the covered compose button cannot take focus', () => assert.ok(blockedCompose));
+	const coversFooter = await page.locator('.custom-footer').evaluate(footer => footer.inert);
+	check('the covered footer is inert', () => assert.ok(coversFooter));
+	await drawer.locator('button:visible, a[href]:visible, [tabindex="0"]:visible').first().focus();
+	await page.keyboard.press('Escape');
+	await page.waitForFunction(() => document.activeElement?.matches('.mobile-menu-btn') &&
+		document.querySelector('.mobile-menu-btn').getAttribute('aria-expanded') === 'false');
+	await menuToggle.click();
 	await page.locator('.overlay-show').click({ position: { x: 370, y: 150 } });
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.waitForSelector('.split-view-container:not(.is-mobile)');
