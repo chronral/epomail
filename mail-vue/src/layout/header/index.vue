@@ -2,7 +2,7 @@
   <div class="topbar" :class="[!hasPerm('email:send') ? 'not-send' : '', mobileSearchOpen ? 'search-open' : '']">
     <!-- Left Section: Logo acting as toggle -->
     <div class="topbar-left">
-      <button class="icon-btn mobile-menu-btn" @click="changeAside" :aria-label="$t('toggleSidebar')">
+      <button class="icon-btn mobile-menu-btn" aria-controls="mail-sidebar" :aria-expanded="uiStore.asideShow" @click="changeAside" :aria-label="$t('toggleSidebar')">
         <Icon icon="lucide:menu" width="22" height="22"/>
       </button>
       <div class="brand-wrapper" @click="props.isProfile ? router.push('/') : changeAside()" style="cursor:pointer" :title="props.isProfile ? ($t('home') || 'Home') : ($t('toggleSidebar') || 'Toggle Sidebar')">
@@ -17,7 +17,7 @@
         <span class="search-icon" @click="handleSearch" :title="$t('search') || 'Search'">
           <Icon icon="lucide:search" width="18" height="18"/>
         </span>
-        <input ref="searchInputRef" type="text" :placeholder="isSettingsMode && route.name !== 'manage-mail' ? (route.name === 'manage-audit' ? $t('auditSearchCasesPlaceholder') : (route.name === 'data-setting' ? $t('searchSettingsOrApps') : $t('searchSettings'))) : route.name === 'manage-mail' ? $t('searchAllMail') : $t('searchMail')" v-model="emailStore.searchKeyword" @input="handleSearchInput" @keyup.enter="handleSearch" @keydown.tab.prevent="handleTabComplete" @focus="searchFocus = true" @blur="onSearchBlur" />
+        <input ref="searchInputRef" type="text" :placeholder="isSettingsMode && route.name !== 'manage-mail' ? (route.name === 'manage-audit' ? $t('auditSearchCasesPlaceholder') : (route.name === 'data-setting' ? $t('searchSettingsOrApps') : $t('searchSettings'))) : route.name === 'manage-mail' ? $t('searchAllMail') : $t('searchMail')" v-model="emailStore.searchKeyword" @input="handleSearchInput" @keyup.enter="handleSearch" @keydown.tab="handleTabComplete" @focus="searchFocus = true" @blur="onSearchBlur" />
         <span class="clear-icon" v-show="emailStore.searchKeyword" @mousedown.prevent @click.stop="clearSearch" :title="$t('clear')">
           <Icon icon="lucide:x" width="15" height="15"/>
         </span>
@@ -745,10 +745,11 @@ function applySuggestion(opt) {
    triggerAllEmailSearch();
 }
 
-function handleTabComplete() {
-  if (route.name === 'manage-mail') {
+function handleTabComplete(event) {
+  if (!event.shiftKey && route.name === 'manage-mail') {
     const suggestions = allEmailSuggestions.value;
     if (suggestions.length > 0) {
+      event.preventDefault();
       applySuggestion(suggestions[0]);
     }
   }

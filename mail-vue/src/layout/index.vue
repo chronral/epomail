@@ -6,6 +6,8 @@
     <el-container class="body-container">
       <el-aside
           v-show="!isSettingsMode"
+          id="mail-sidebar"
+          :inert="isMobile && !uiStore.asideShow"
           class="aside"
           :class="uiStore.asideShow ? 'aside-show' : 'el-aside-hide'">
         <Aside />

@@ -562,6 +562,17 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
   const [stayInOrbit, setStayInOrbit] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(false);
   const [showForgotModal, setShowForgotModal] = useState(false);
+  const recoveryDialog = useRef<HTMLDialogElement>(null);
+  const recoveryTrigger = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (!showForgotModal) return;
+    const dialog = recoveryDialog.current;
+    dialog?.showModal();
+    return () => {
+      dialog?.close();
+      recoveryTrigger.current?.focus();
+    };
+  }, [showForgotModal]);
   const [bindContext, setBindContext] = useState<OAuthBindContext | null>(null);
   const [bindCode, setBindCode] = useState("");
 
@@ -1930,7 +1941,12 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       {typeof document !== "undefined" && createPortal(
         <AnimatePresence>
           {showForgotModal && (
-            <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/65 backdrop-blur-md">
+            <dialog
+              ref={recoveryDialog}
+              aria-labelledby="recovery-dialog-title"
+              onCancel={() => setShowForgotModal(false)}
+              className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[440px] overflow-y-auto rounded-2xl border-0 bg-transparent p-0 backdrop:bg-black/65 backdrop:backdrop-blur-md"
+            >
               <motion.div
                 initial={{ opacity: 0, scale: 0.94, y: 12 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -1943,7 +1959,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
                     <ShieldAlert size={20} />
                   </div>
                   <div>
-                    <h3 className="text-base font-semibold text-white tracking-wide">
+                    <h3 id="recovery-dialog-title" className="text-base font-semibold text-white tracking-wide">
                       {tr('forgotPasswordModalTitle')}
                     </h3>
                     <p className="text-[12px] text-cyan-300/80">{appealUrl.hostname}</p>
@@ -1957,7 +1973,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
                 {email && (
                   <div className="mb-5 rounded-lg border border-[rgba(255,255,255,0.08)] bg-white/5 px-3 py-2 text-[12px] flex items-center justify-between">
                     <span className="text-[var(--epo-muted)]">{tr('forgotPasswordModalTarget')}</span>
-                    <code className="text-cyan-300 font-mono font-medium">{email}</code>
+                    <code className="min-w-0 break-all pl-2 text-right text-cyan-300 font-mono font-medium">{email}</code>
                   </div>
                 )}
 
@@ -1986,7 +2002,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
                   </button>
                 </div>
               </motion.div>
-            </div>
+            </dialog>
           )}
         </AnimatePresence>,
         document.body
@@ -2093,6 +2109,8 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
                   </label>
                   <a
                     href={appealUrl.href}
+                    ref={recoveryTrigger}
+                    aria-haspopup="dialog"
                     onClick={(e) => {
                       e.preventDefault();
                       setShowForgotModal(true);

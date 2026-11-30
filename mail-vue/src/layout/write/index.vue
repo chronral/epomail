@@ -10,9 +10,9 @@
           <span class="sender-name">{{ form.name }}</span>
           <span class="send-email"><{{ form.sendEmail }}></span>
         </div>
-        <div @click="close" style="cursor: pointer;">
+        <button type="button" class="compose-action" :aria-label="t('close')" @click="close">
           <Icon icon="material-symbols-light:close-rounded" width="22" height="22"/>
-        </div>
+        </button>
       </div>
       <div v-if="attemptKey" class="compose-status" role="status">
         {{ t(attemptState === 'PARTIAL' ? 'composeAttemptPartial' : 'composeAttemptPending') }}
@@ -23,11 +23,13 @@
         {{ t(saveState === 'error' ? 'composeDraftSaveFailed' : saveState === 'saving' ? 'composeDraftSaving' : 'composeDraftSaved') }}
       </div>
       <div class="container" :inert="!!attemptKey || busy">
-        <el-input-tag  @add-tag="addTagChange" tag-type="primary" @input="inputChange" size="default" v-model="form.receiveEmail" >
+        <el-input-tag :aria-label="t('recipient')" @add-tag="addTagChange" tag-type="primary" @input="inputChange" size="default" v-model="form.receiveEmail" >
           <template #prefix>
             <div class="item-title" >{{ $t('recipient') }}</div>
             <el-select
                 ref="mySelect"
+                :aria-label="t('recentContacts')"
+                :tabindex="-1"
                 class="write-select"
                 popper-class="write-select"
                 :show-arrow="false"
@@ -47,26 +49,29 @@
           </template>
           <template #suffix>
             <div style="display: flex;margin-right: 3px;">
-              <Icon icon="fa7-solid:user-plus" width="20" height="20" class="add-contact" @click.stop="openContacts" />
+              <button type="button" class="compose-action add-contact" :aria-label="t('recentContacts')" @click.stop="openContacts">
+                <Icon icon="fa7-solid:user-plus" width="20" height="20" />
+              </button>
             </div>
           </template>
         </el-input-tag>
         <el-input v-model="form.subject" :placeholder="t('subject')" />
         <tinyEditor :def-value="defValue" ref="editor" @change="change" @focus="focusChange" />
         <div class="button-item">
-          <div class="att-add" @click="chooseFile">
+          <button type="button" class="compose-action att-add" :aria-label="t('attachments')" @click="chooseFile">
             <Icon icon="iconamoon:attachment-fill" width="24" height="24"/>
-          </div>
-          <div class="att-clear" @click="clearContent">
-            <Icon icon="icon-park-outline:clear-format" width="24" height="24 "/>
-          </div>
+          </button>
+          <button type="button" class="compose-action att-clear" :aria-label="t('clearContent')" @click="clearContent">
+            <Icon icon="icon-park-outline:clear-format" width="24" height="24"/>
+          </button>
           <div class="att-list">
             <div class="att-item" v-for="(item,index) in form.attachments" :key="index">
               <Icon v-bind="getIconByName(item.filename)"/>
               <span class="att-filename">{{ item.filename }}</span>
               <span class="att-size">{{ formatBytes(item.size) }}</span>
-              <Icon style="cursor: pointer;" icon="material-symbols-light:close-rounded" @click="delAtt(index)"
-                    width="22" height="22"/>
+              <button type="button" class="compose-action" :aria-label="t('delete') + ' ' + item.filename" @click="delAtt(index)">
+                <Icon icon="material-symbols-light:close-rounded" width="22" height="22"/>
+              </button>
             </div>
           </div>
           <div>
@@ -916,6 +921,23 @@ async function close() {
   display: flex;
   justify-content: end;
   margin-top: 10px;
+}
+
+.compose-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.compose-action:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
 }
 
 .add-contact {

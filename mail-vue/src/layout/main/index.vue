@@ -163,6 +163,7 @@ import {useSettingStore} from "@/store/setting.js";
 import {useUserStore} from "@/store/user.js";
 import {computed, onBeforeUnmount, onMounted, watch} from "vue";
 import { useRoute } from 'vue-router'
+import { useMediaQuery } from '@vueuse/core'
 import { hasPerm } from "@/perm/perm.js"
 import { Icon } from "@iconify/vue"
 import DOMPurify from 'dompurify'
@@ -181,7 +182,7 @@ let  innerWidth =  window.innerWidth
 
 let elNotification = null
 
-const isMobileView = computed(() => window.innerWidth < 768)
+const isMobileView = useMediaQuery('(max-width: 767px)')
 
 const isSettingsMode = computed(() => {
   return route.path.startsWith('/settings') ||

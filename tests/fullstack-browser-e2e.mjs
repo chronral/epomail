@@ -330,7 +330,7 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 			}, true);
 		});
 	}
-	const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+	const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
 	await watchCsp(context);
 	const page = await context.newPage();
 
@@ -362,6 +362,16 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 		assert.equal(url.searchParams.get('type'), 'password');
 		assert.equal(url.hash, '');
 	});
+	const recoveryLink = page.locator('a[href*="/appeal/"]').first();
+	await recoveryLink.focus();
+	await page.keyboard.press('Enter');
+	const recoveryDialog = page.getByRole('dialog');
+	await recoveryDialog.waitFor();
+	assert.ok(await recoveryDialog.evaluate(dialog => dialog.matches(':modal') && dialog.contains(document.activeElement)));
+	await page.keyboard.press('Escape');
+	await recoveryDialog.waitFor({ state: 'hidden' });
+	const returnedToRecovery = await recoveryLink.evaluate(link => document.activeElement === link);
+	check('keyboard recovery announces a modal and returns focus to login', () => assert.ok(returnedToRecovery));
 	await page.fill('input[type="password"]', password);
 	const listResponse = page
 		.waitForResponse(res => res.url().includes('/api/email/list'), { timeout: 90000 })
@@ -416,6 +426,44 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 			assert.match(page.url(), /#inbox/);
 		}
 	);
+
+	const searchInput = page.locator('header input[placeholder]:visible').first();
+	await searchInput.focus();
+	await page.keyboard.press('Tab');
+	const movedForward = await searchInput.evaluate(input => document.activeElement !== input);
+	await searchInput.focus();
+	await page.keyboard.press('Shift+Tab');
+	const movedBackward = await searchInput.evaluate(input => document.activeElement !== input);
+	check('mailbox search allows keyboard navigation in both directions', () => assert.ok(movedForward && movedBackward));
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.waitForSelector('.split-view-container.is-mobile');
+	const drawer = page.locator('#mail-sidebar');
+	const closedDrawerInert = await drawer.evaluate(el => el.inert);
+	const menuToggle = page.locator('.mobile-menu-btn');
+	await menuToggle.click();
+	const openDrawerInert = await drawer.evaluate(el => el.inert);
+	await page.locator('.overlay-show').click({ position: { x: 370, y: 150 } });
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.waitForSelector('.split-view-container:not(.is-mobile)');
+	check('mobile drawer leaves the tab order when closed and reading layout follows resizing', () => {
+		assert.ok(closedDrawerInert);
+		assert.equal(openDrawerInert, false);
+	});
+	await page.getByRole('button', { name: 'Compose', exact: true }).click();
+	const composer = page.locator('.write-box:visible');
+	const recipient = composer.getByRole('textbox', { name: 'To', exact: true });
+	await recipient.focus();
+	const closeComposer = composer.getByRole('button', { name: 'Close', exact: true });
+	await closeComposer.focus();
+	await page.keyboard.press('Enter');
+	await composer.waitFor({ state: 'hidden' });
+	check('compose exposes the recipient and keyboard close action', () => assert.equal(page.url().includes('#inbox'), true));
+	const messageSubject = page.locator('button.email-subject-text').first();
+	await messageSubject.focus();
+	await page.keyboard.press('Enter');
+	await page.waitForURL(url => /#inbox\/.+/.test(url.hash));
+	check('a keyboard reader can open a message by its subject', () => assert.match(page.url(), /#inbox\//));
 
 	// 3. Security settings loads linked identities from the real API.
 	const identitiesResponse = page

@@ -16,7 +16,7 @@ Quality Gates 从同一提交检出两份绝对路径不同的干净工作树，
 sha=$(git rev-parse HEAD)
 raw=$(mktemp -d)
 release=$(mktemp -d)
-(cd mail-worker && EPOMAIL_FREEZE_MANIFEST=1 pnpm exec wrangler deploy --dry-run --outdir "$raw")
+(cd mail-worker && EPOMAIL_FREEZE_MANIFEST=1 pnpm exec wrangler deploy --env production --dry-run --outdir "$raw")
 node scripts/package-candidate.mjs "$raw" "$release/frozen" "$sha"
 (cd "$release/frozen" && sha256sum -c epomail-candidate.tar.gz.sha256)
 ```

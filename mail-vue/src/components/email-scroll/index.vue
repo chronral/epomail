@@ -124,11 +124,11 @@
                   <el-tag size="small" type="info" class="folder-tag" v-if="emailStore.searchParsed.isGlobal" style="margin-right: 5px; height: 18px; padding: 0 4px; line-height: 16px; display: inline-flex; align-items: center; vertical-align: middle;">{{ getFolderTag(item) }}</el-tag>
 
                   <div class="subject-and-snippet">
-                    <span class="email-subject-text" :class="{ 'is-unread': item.unread === EmailUnreadEnum.UNREAD && showUnread }">
+                    <button type="button" @click.stop="jumpDetails(item)" class="email-subject-text" :class="{ 'is-unread': item.unread === EmailUnreadEnum.UNREAD && showUnread }">
                       <slot name="subject" :email="item">
-                        <span v-html="highlightMatch(item.subject || '\u200B')"></span>
+                        <span v-html="highlightMatch(item.subject || t('noSubject'))"></span>
                       </slot>
-                    </span>
+                    </button>
                     <span class="email-snippet-text" v-if="item.formatText && item.formatText.trim()">&nbsp;-&nbsp;<span v-html="highlightMatch(displaySnippet(item.formatText))"></span></span>
                   </div>
 
@@ -1717,6 +1717,16 @@ function loadData() {
         text-overflow: ellipsis;
 
         .email-subject-text {
+          border: 0;
+          background: transparent;
+          padding: 0;
+          font: inherit;
+          cursor: pointer;
+          text-align: start;
+          &:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: -2px;
+          }
           font-size: 13.5px;
           font-weight: 500;
           color: var(--text-primary);
