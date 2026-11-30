@@ -586,6 +586,7 @@ const dbInit = {
 				attempts INTEGER NOT NULL DEFAULT 0,
 				status TEXT NOT NULL DEFAULT 'pending',
 				last_error TEXT,
+				lease_token TEXT,
 				next_retry_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
 				UNIQUE(object_key, user_id)
@@ -1820,6 +1821,7 @@ const dbInit = {
 				attempts INTEGER NOT NULL DEFAULT 0,
 				status TEXT NOT NULL DEFAULT 'pending',
 				last_error TEXT,
+				lease_token TEXT,
 				next_retry_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
 				UNIQUE(object_key, user_id)

@@ -52,7 +52,7 @@ const MAIL_TABLES = {
 	star: ['user_id', 'email_id'],
 	mail_receive_claim: ['claim_key', 'state', 'lease_until'],
 	mail_outbound_task: ['task_id', 'state', 'lease_until'],
-	object_deletion_queue: ['object_key', 'user_id', 'status'],
+	object_deletion_queue: ['object_key', 'user_id', 'status', 'lease_token'],
 	notice_delivery_receipt: ['email_id', 'user_id', 'message_id'],
 };
 

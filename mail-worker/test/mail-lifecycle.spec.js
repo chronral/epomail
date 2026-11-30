@@ -427,6 +427,29 @@ describe('Production mail lifecycle on independent real D1 databases', () => {
 		});
 	});
 
+	it('allows one provider delete during overlapping scheduled and immediate drains', async () => {
+		await withFixture(async f => {
+			const id = await f.mail();
+			const key = await f.attachment(id);
+			await lifecycle.cascadeDeleteEmails(f.c, f.owner.userId, [id]);
+			let release, started;
+			const deleting = new Promise(resolve => { started = resolve; });
+			const pause = new Promise(resolve => { release = resolve; });
+			const remove = vi.spyOn(r2Service, 'delete').mockResolvedValue(undefined).mockImplementationOnce(async () => {
+				started();
+				await pause;
+				throw Object.assign(new Error('AccessDenied'), { permanentDeletionFailure: true });
+			});
+			const scheduled = attService.drainObjectDeletionQueue(f.c);
+			try {
+				await deleting;
+				await attService.drainObjectDeletionQueue(f.c, [{ key, userId: f.owner.userId }]);
+			} finally { release(); await scheduled; }
+			expect(remove).toHaveBeenCalledTimes(1);
+			expect((await queue(key))[0]).toMatchObject({ status: 'failed', attempts: 1, last_error: 'AccessDenied' });
+		});
+	});
+
 	it('preserves the attachment BYO owner and refuses ambiguous cross-owner object deletion', async () => {
 		await withFixture(async f => {
 			const storageOwner = await f.seedOwner();

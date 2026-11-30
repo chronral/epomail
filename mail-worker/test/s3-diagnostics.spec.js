@@ -14,6 +14,17 @@ describe('S3 per-object results', () => {
 			.rejects.toMatchObject({ failedObjects: [{ key: 'denied', code: 'AccessDenied' }] });
 		expect(send.mock.calls.map(([cmd]) => cmd.input.Delete.Objects.map(row => row.Key))).toEqual([['ok', 'busy', 'denied'], ['busy']]);
 	});
+	it('retains earlier permanent errors when the retry request itself fails', async () => {
+		const send = vi.fn().mockResolvedValueOnce({ Errors: [
+			{ Key: 'denied', Code: 'AccessDenied' }, { Key: 'busy', Code: 'RequestTimeoutException' }
+		] }).mockRejectedValueOnce(Object.assign(new Error('unavailable'), { name: 'ServiceUnavailable' }));
+		const client = { middlewareStack: { add() {} }, send };
+		await expect(s3.deleteObj.call({ client: async () => client }, {}, ['denied', 'busy'], config))
+			.rejects.toMatchObject({ failedObjects: [
+				{ key: 'denied', code: 'AccessDenied' }, { key: 'busy', code: 'ServiceUnavailable' }
+			] });
+		expect(send.mock.calls[1][0].input.Delete.Objects).toEqual([{ Key: 'busy' }]);
+	});
 	it('stops after two transient retries', async () => {
 		const send = vi.fn().mockResolvedValue({ Errors: [{ Key: 'busy', Code: 'ServiceUnavailable' }] });
 		await expect(s3.deleteObj.call({ client: async () => ({ middlewareStack: { add() {} }, send }) }, {}, ['ok', 'busy'], config))

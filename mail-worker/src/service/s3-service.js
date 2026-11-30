@@ -8,7 +8,7 @@ import safeLogger from '../utils/safe-logger.js';
 
 const S3_TIMEOUT_MS = 15000;
 const TRANSIENT_DELETE_CODES = new Set(['InternalError', 'ServiceUnavailable', 'SlowDown', 'RequestTimeout',
-	'Throttling', 'ThrottlingException', 'OperationAborted']);
+	'Throttling', 'ThrottlingException', 'TooManyRequestsException', 'RequestTimeoutException', 'InternalFailure', 'OperationAborted']);
 
 // One deadline covers SDK retries and streaming bodies, including GetObject.
 function sendWithTimeout(client, command) {
@@ -95,8 +95,9 @@ const s3Service = {
 				await sendWithTimeout(client, new DeleteObjectCommand({ Bucket: bucket, Key: keys[0] }));
 			} catch (cause) {
 				const status = cause?.$metadata?.httpStatusCode;
-				if (status >= 400 && status < 500 && ![408, 429].includes(status) && !TRANSIENT_DELETE_CODES.has(cause.name)) {
-					const error = new Error('S3 DeleteObject failed: ' + (cause.name || status), { cause });
+				const code = cause?.Code || cause?.name;
+				if (status >= 400 && status < 500 && ![408, 429].includes(status) && !cause.$retryable && !TRANSIENT_DELETE_CODES.has(code)) {
+					const error = new Error('S3 DeleteObject failed: ' + (code || status), { cause });
 					error.permanentDeletionFailure = true;
 					throw error;
 				}
@@ -127,11 +128,20 @@ const s3Service = {
 		);
 
 		const failures = [];
+		let requestError;
 		let pending = [...new Set(keys)];
 		for (let attempt = 0; pending.length; attempt++) {
-			const response = await sendWithTimeout(client, new DeleteObjectsCommand({
-				Bucket: bucket, Delete: { Objects: pending.map(Key => ({ Key })) }
-			}));
+			let response;
+			try {
+				response = await sendWithTimeout(client, new DeleteObjectsCommand({
+					Bucket: bucket, Delete: { Objects: pending.map(Key => ({ Key })) }
+				}));
+			} catch (cause) {
+				if (!failures.length) throw cause;
+				requestError = cause;
+				for (const key of pending) failures.push({ key, code: cause.Code || cause.name || 'RequestFailed' });
+				break;
+			}
 			const retry = new Set();
 			for (const { Key, Code } of response.Errors || []) {
 				if (attempt < 2 && pending.includes(Key) && TRANSIENT_DELETE_CODES.has(Code)) retry.add(Key);
@@ -141,7 +151,7 @@ const s3Service = {
 			if (pending.length) await new Promise(resolve => setTimeout(resolve, 100 * 2 ** attempt));
 		}
 		if (failures.length) {
-			const error = new Error('S3 DeleteObjects failed: ' + [...new Set(failures.map(item => item.code))].join(', '));
+			const error = new Error('S3 DeleteObjects failed: ' + [...new Set(failures.map(item => item.code))].join(', '), { cause: requestError });
 			error.failedObjects = failures;
 			throw error;
 		}

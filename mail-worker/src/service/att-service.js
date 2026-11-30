@@ -15,6 +15,7 @@ import { buildSignedObjectUrl } from '../utils/object-token';
 
 import storageQuotaService from './storage-quota-service';
 import { getMailDb } from '../utils/db-accessor';
+import { ensureObjectDeletionQueue } from '../utils/mail-reliability-schema.js';
 import { normalizeObjectKey } from '../utils/object-key-utils';
 import { buildBoundedInserts, prepareMailQuery } from '../utils/mail-pipeline.js';
 
@@ -43,22 +44,7 @@ async function ensureDeletionQueueTable(c) {
 	const mailDb = getMailDb(c);
 	if (deletionQueueReady.has(mailDb)) return mailDb;
 
-	await mailDb.prepare(`
-		CREATE TABLE IF NOT EXISTS object_deletion_queue (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			object_key TEXT NOT NULL,
-			user_id INTEGER NOT NULL DEFAULT 0,
-			attempts INTEGER NOT NULL DEFAULT 0,
-			status TEXT NOT NULL DEFAULT 'pending',
-			last_error TEXT,
-			next_retry_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-			create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
-			UNIQUE(object_key, user_id)
-		)
-	`).run();
-	await mailDb.prepare(
-		`CREATE INDEX IF NOT EXISTS idx_object_deletion_queue_due ON object_deletion_queue(status, next_retry_at)`
-	).run();
+	await ensureObjectDeletionQueue(mailDb);
 	deletionQueueReady.add(mailDb);
 	return mailDb;
 }
@@ -525,7 +511,8 @@ const attService = {
 		const mailDb = await ensureDeletionQueueTable(c);
 
 		let rows;
-		if (Array.isArray(entries) && entries.length > 0) {
+		const immediate = Array.isArray(entries);
+		if (immediate) {
 			const seen = new Set();
 			rows = [];
 			for (const entry of entries) {
@@ -535,13 +522,13 @@ const attService = {
 				const dedupe = `${owner}:${key}`;
 				if (seen.has(dedupe)) continue;
 				seen.add(dedupe);
-				const pending = await mailDb.prepare(`SELECT object_key, user_id, attempts FROM object_deletion_queue
+				const pending = await mailDb.prepare(`SELECT id, object_key, user_id FROM object_deletion_queue
 					WHERE object_key=? AND user_id=? AND status='pending'`).bind(key, owner).first();
 				if (pending) rows.push(pending);
 			}
 		} else {
 			const result = await mailDb.prepare(`
-				SELECT object_key, user_id, attempts
+				SELECT id, object_key, user_id
 				FROM object_deletion_queue
 				WHERE status = 'pending' AND next_retry_at <= CURRENT_TIMESTAMP
 				ORDER BY id
@@ -558,18 +545,10 @@ const attService = {
 			const key = normalizeObjectKey(row.object_key);
 			const owner = queueOwner(row.user_id);
 
-			if (!key) {
-				await mailDb.prepare(
-					`DELETE FROM object_deletion_queue WHERE object_key = ? AND user_id = ?`
-				).bind(row.object_key, owner).run();
-				skipped++;
-				continue;
-			}
-
 			// Inbound staging writes the object before its attachment metadata is
 			// committed. A stale queue row from an earlier failed attempt must not
 			// delete the re-uploaded object between PUT and completeInboundReceive.
-			const inboundClaim = key.match(/^attachments\/([a-f0-9]{64})-/i);
+			const inboundClaim = key?.match(/^attachments\/([a-f0-9]{64})-/i);
 			if (inboundClaim) {
 				const active = await mailDb.prepare(`SELECT 1 AS present FROM mail_receive_claim
 					WHERE claim_key = ? AND state IN ('CLAIMED','SAVING') AND lease_until > unixepoch()`)
@@ -579,6 +558,20 @@ const attService = {
 					continue;
 				}
 			}
+
+			// Immediate and cron drains may select the same row. Only the owner
+			// of the current lease may acknowledge it or record a failure.
+			const token = crypto.randomUUID();
+			const claim = await mailDb.prepare(`UPDATE object_deletion_queue
+				SET lease_token=?, next_retry_at=datetime('now','+5 minutes')
+				WHERE id=? AND status='pending' AND (next_retry_at <= CURRENT_TIMESTAMP
+					OR (?=1 AND lease_token IS NULL AND attempts=0))
+				RETURNING attempts, next_retry_at`).bind(token, row.id, immediate ? 1 : 0).first();
+			if (!claim) { skipped++; continue; }
+			const identity = [row.id, token, claim.next_retry_at];
+			const acknowledge = () => mailDb.prepare(`DELETE FROM object_deletion_queue
+				WHERE id=? AND lease_token=? AND next_retry_at=? AND status='pending'`).bind(...identity).run();
+			if (!key) { await acknowledge(); skipped++; continue; }
 
 			let referenced;
 			try {
@@ -603,7 +596,7 @@ const attService = {
 				}
 			} catch (e) {
 				// Cannot prove the object is unreferenced: never delete blind.
-				await this.scheduleDeletionRetry(mailDb, key, owner, Number(row.attempts) || 0,
+				await this.scheduleDeletionRetry(mailDb, identity, claim.attempts,
 					`reference check failed: ${e.message}`);
 				failed++;
 				continue;
@@ -612,21 +605,17 @@ const attService = {
 			if (referenced) {
 				// A surviving row owns the object; its eventual deletion will
 				// enqueue the key again. Drop this stale queue entry.
-				await mailDb.prepare(
-					`DELETE FROM object_deletion_queue WHERE object_key = ? AND user_id = ?`
-				).bind(key, owner).run();
+				await acknowledge();
 				skipped++;
 				continue;
 			}
 
 			try {
 				await r2Service.delete(c, key, owner > 0 ? owner : null);
-				await mailDb.prepare(
-					`DELETE FROM object_deletion_queue WHERE object_key = ? AND user_id = ?`
-				).bind(key, owner).run();
+				await acknowledge();
 				deleted++;
 			} catch (e) {
-				await this.scheduleDeletionRetry(mailDb, key, owner, Number(row.attempts) || 0, e.message, e.permanentDeletionFailure);
+				await this.scheduleDeletionRetry(mailDb, identity, claim.attempts, e.message, e.permanentDeletionFailure);
 				failed++;
 			}
 		}
@@ -634,28 +623,27 @@ const attService = {
 		return { processed: rows.length, deleted, skipped, failed };
 	},
 
-	async scheduleDeletionRetry(mailDb, key, owner, currentAttempts, message, permanent = false) {
+	async scheduleDeletionRetry(mailDb, identity, currentAttempts, message, permanent = false) {
 		const attempts = currentAttempts + 1;
 		const exhausted = permanent || attempts >= DELETION_QUEUE_MAX_ATTEMPTS;
 		const delayMinutes = Math.min(5 * Math.pow(2, Math.min(currentAttempts, 7)), 720);
 
 		await mailDb.prepare(`
 			UPDATE object_deletion_queue
-			SET attempts = ?,
+			SET attempts = ?, lease_token = NULL,
 				status = ?,
 				last_error = ?,
 				next_retry_at = datetime('now', ?)
-			WHERE object_key = ? AND user_id = ?
+			WHERE id=? AND lease_token=? AND next_retry_at=? AND status='pending'
 		`).bind(
 			attempts,
 			exhausted ? 'failed' : 'pending',
 			String(message || '').slice(0, 500),
 			`+${delayMinutes} minutes`,
-			key,
-			owner
+			...identity
 		).run();
 
-		console.warn(`[object-delete-retry] key=${key} owner=${owner} attempts=${attempts} status=${exhausted ? 'failed' : 'pending'}: ${message}`);
+		console.warn(`[object-delete-retry] row=${identity[0]} attempts=${attempts} status=${exhausted ? 'failed' : 'pending'}: ${message}`);
 	},
 
 	/**
