@@ -16,7 +16,7 @@
           :class="(uiStore.asideShow && isMobile)? 'overlay-show':'overlay-hide'"
           @click="uiStore.asideShow = false"
       ></div>
-      <el-container class="main-container">
+      <el-container class="main-container" :inert="isMobile && uiStore.asideShow && !isSettingsMode">
         <el-main>
           <Main />
         </el-main>
@@ -180,6 +180,7 @@ onBeforeUnmount(() => {
 }
 
 .aside {
+  overscroll-behavior-y: contain;
   width: auto;
   transition: width 0.2s ease;
   background: var(--bg-surface, var(--el-bg-color));
@@ -215,6 +216,7 @@ onBeforeUnmount(() => {
 }
 
 .overlay-show {
+  touch-action: none;
   position: fixed;
   top: 64px;
   left: 0;

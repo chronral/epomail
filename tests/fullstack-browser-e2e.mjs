@@ -446,12 +446,14 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 	const menuToggle = page.locator('.mobile-menu-btn');
 	await menuToggle.click();
 	const openDrawerInert = await drawer.evaluate(el => el.inert);
+	const backgroundInert = await page.locator('.main-container').evaluate(el => el.inert);
 	await page.locator('.overlay-show').click({ position: { x: 370, y: 150 } });
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.waitForSelector('.split-view-container:not(.is-mobile)');
 	check('mobile drawer leaves the tab order when closed and reading layout follows resizing', () => {
 		assert.ok(closedDrawerInert);
 		assert.equal(openDrawerInert, false);
+		assert.equal(backgroundInert, true);
 	});
 	await page.getByRole('button', { name: 'Compose', exact: true }).click();
 	const composer = page.locator('.write-box:visible');
@@ -573,12 +575,19 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 		return route.abort();
 	});
 	await checkMailReadability(mobile, ordinaryMail.subject, 'ordinary mail');
+	// Model the loss of transient activation after an asynchronous object read.
+	await mobile.evaluate(() => Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive: false } }));
 	const attachmentLink = mobile.getByRole('button', { name: /private\.txt$/ });
-	const [download, objectResponse] = await Promise.all([
-		mobile.waitForEvent('download'),
+	const [objectResponse] = await Promise.all([
 		mobile.waitForResponse(res => new URL(res.url()).pathname.startsWith('/oss/attachments/') && res.request().resourceType() === 'fetch'),
 		attachmentLink.click()
 	]);
+	const [download] = await Promise.all([
+		mobile.waitForEvent('download'),
+		mobile.locator('a.att-download[download="private.txt"]').click()
+	]);
+	await mobile.evaluate(() => delete navigator.userActivation);
+	assert.equal(download.suggestedFilename(), 'private.txt');
 	assert.equal(await download.failure(), null);
 	const attachmentUrl = new URL(objectResponse.url());
 	const attachmentResponse = await fetch(attachmentUrl);

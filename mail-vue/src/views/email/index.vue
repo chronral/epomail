@@ -30,7 +30,6 @@ import emailScroll from "@/components/email-scroll/index.vue"
 import {emailList, emailDelete, emailLatest, emailRead} from "@/request/email.js";
 import {starAdd, starCancel} from "@/request/star.js";
 import {computed, defineOptions, h, onMounted, onActivated, onDeactivated, reactive, ref, watch} from "vue";
-import {sleep} from "@/utils/time-utils.js";
 import router from "@/router/index.js";
 import {Icon} from "@iconify/vue";
 import { isSameTabIdentity, resolveTabSession } from '@/utils/tab-session.js';
@@ -92,6 +91,7 @@ function jumpContent(email) {
 }
 
 const existIds = new Set();
+watch([deliveryKey, () => emailStore.searchParsed.keyword, () => params.timeSort], () => existIds.clear());
 
 useEmailPolling({
   routeName: 'email',
@@ -99,6 +99,8 @@ useEmailPolling({
     if (!scroll.value || scroll.value.firstLoad) return
     const latestId = scroll.value.latestEmail?.emailId
 
+    const owner = resolveTabSession()
+    const keyword = emailStore.searchParsed.keyword
     const accountId = accountStore.currentAccountId
     const allReceive = scroll.value.latestEmail?.allReceive
     const curTimeSort = params.timeSort
@@ -109,20 +111,21 @@ useEmailPolling({
       list = await emailLatest(latestId, accountId, allReceive);
     }
 
-    //确保请求回来后，账号没有切换，时间排序没有改变，全部邮件类型没变
-    if (accountId === accountStore.currentAccountId && params.timeSort === curTimeSort && allReceive === accountStore.currentAccount.allReceive) {
-      if (list.length > 0) {
-        for (let email of list) {
-          email.reqAccountId = accountId;
-          email.allReceive = allReceive;
-
-          if (!existIds.has(email.emailId)) {
-            existIds.add(email.emailId)
-            scroll.value.addItem(email)
-
-            await sleep(50)
-          }
-        }
+    if (!active.value || !isSameTabIdentity(owner, resolveTabSession()) ||
+        accountId !== accountStore.currentAccountId || params.timeSort !== curTimeSort ||
+        allReceive !== accountStore.currentAccount.allReceive || keyword !== emailStore.searchParsed.keyword) return;
+    if (keyword && list.length) {
+      scroll.value.refreshDelivery();
+      return;
+    }
+    // Apply this response synchronously. Changing folders or identities cannot
+    // interleave with individual rows from the preceding session.
+    for (const email of list) {
+      email.reqAccountId = accountId;
+      email.allReceive = allReceive;
+      if (!existIds.has(email.emailId)) {
+        existIds.add(email.emailId);
+        scroll.value.addItem(email);
       }
     }
   }
@@ -142,8 +145,10 @@ function getEmailList(emailId, size) {
   const allReceive = accountStore.currentAccount.allReceive;
   return emailList(accountId, allReceive, emailId, params.timeSort, size, 0, undefined, emailStore.searchParsed.keyword).then(data => {
     if (!isSameTabIdentity(owner, resolveTabSession())) throw new Error('Mailbox session changed');
-    data.latestEmail.reqAccountId = accountId;
-    data.latestEmail.allReceive = allReceive;
+    if (data.latestEmail) {
+      data.latestEmail.reqAccountId = accountId;
+      data.latestEmail.allReceive = allReceive;
+    }
     return data;
   })
 }

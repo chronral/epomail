@@ -40,6 +40,12 @@ export function useAttachmentUrls(getMessages, getScope, onReset) {
 	const pending = new Map();
 	const recoveredImages = new Set();
 	const failedReads = new Map();
+	const preparedDownloads = reactive(new Map());
+	const downloadUrls = new Set();
+
+	function revokeDownload(url) {
+		if (downloadUrls.delete(url)) URL.revokeObjectURL(url);
+	}
 
 	function reset() {
 		controller?.abort();
@@ -51,6 +57,8 @@ export function useAttachmentUrls(getMessages, getScope, onReset) {
 		reads.clear();
 		recoveredImages.clear();
 		failedReads.clear();
+		preparedDownloads.clear();
+		for (const url of downloadUrls) revokeDownload(url);
 		workers = 0;
 		controller = new AbortController();
 		scope = getScope();
@@ -80,7 +88,7 @@ export function useAttachmentUrls(getMessages, getScope, onReset) {
 				if (!current(signal)) return;
 				for (const key of batch) {
 					const url = urls[key];
-					const expires = url && Number(new URLSearchParams(url.split('?')[1]).get('exp')) * 1000;
+					const expires = typeof url === 'string' && Number(new URLSearchParams(url.split('?')[1]).get('exp')) * 1000;
 					if (expires > Date.now() && url.startsWith('/oss/' + key + '?')) {
 						entries.set(key, { state: 'ready', url, expires });
 					} else {
@@ -116,7 +124,15 @@ export function useAttachmentUrls(getMessages, getScope, onReset) {
 		for (const key of failedReads.keys()) {
 			if (!keySet.value.has(key)) failedReads.delete(key);
 		}
-		for (const key of keys.value) void request(key);
+		for (const [key, download] of preparedDownloads) {
+			if (!keySet.value.has(key)) {
+				revokeDownload(download.url);
+				preparedDownloads.delete(key);
+			}
+		}
+		for (const key of keys.value) {
+			if (entries.get(key)?.state !== 'failed') void request(key);
+		}
 	}
 	watch([keys, getScope], refresh, { immediate: true });
 	onScopeDispose(() => { disposed = true; reset(); });
@@ -151,7 +167,10 @@ export function useAttachmentUrls(getMessages, getScope, onReset) {
 				try {
 					const response = await fetch(url, { signal, credentials: 'same-origin' });
 					if (attempt === 0 && [403, 404].includes(response.status)) continue;
-					if (!response.ok) throw new Error('Object unavailable');
+					const type = response.headers.get('Content-Type') || '';
+					if (!response.ok || /^(text\/html|application\/(json|problem\+json))\b/i.test(type)) {
+						throw new Error('Object unavailable');
+					}
 					blob = await response.blob();
 				} catch {
 					if (current(signal) && keySet.value.has(key) && entries.get(key)?.url === url) {
@@ -162,7 +181,7 @@ export function useAttachmentUrls(getMessages, getScope, onReset) {
 				}
 				if (current(signal) && keySet.value.has(key)) {
 					failedReads.delete(key);
-					return consume(blob);
+					return consume(blob, Number(new URLSearchParams(url.split('?')[1]).get('exp')) * 1000);
 				}
 				return;
 			}
@@ -176,13 +195,38 @@ export function useAttachmentUrls(getMessages, getScope, onReset) {
 	}
 
 	function downloadAttachment(item) {
-		return readAttachment(item, blob => {
+		return readAttachment(item, (blob, expires) => {
+			const url = URL.createObjectURL(blob);
+			downloadUrls.add(url);
+			if (!navigator.userActivation?.isActive) {
+				const previous = preparedDownloads.get(item.key);
+				if (previous) revokeDownload(previous.url);
+				preparedDownloads.set(item.key, { url, expires });
+				return;
+			}
 			const link = document.createElement('a');
-			link.href = URL.createObjectURL(blob);
+			link.href = url;
 			link.download = item.filename;
-			link.click();
-			setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+			document.body.append(link);
+			try { link.click(); } finally {
+				link.remove();
+				setTimeout(() => revokeDownload(url), 60_000);
+			}
 		});
+	}
+
+	// After a slow fetch, WebKit may require a fresh trusted click. Keep the
+	// checked bytes available to a native download link in the same view.
+	function followPreparedDownload(event, item) {
+		const download = preparedDownloads.get(item.key);
+		if (!download || !current(controller.signal) || !keySet.value.has(item.key) || download.expires <= Date.now()) {
+			event.preventDefault();
+			if (download) revokeDownload(download.url);
+			preparedDownloads.delete(item.key);
+			return downloadAttachment(item);
+		}
+		preparedDownloads.delete(item.key);
+		setTimeout(() => revokeDownload(download.url), 60_000);
 	}
 
 	function recoverImage(src) {
@@ -211,5 +255,5 @@ export function useAttachmentUrls(getMessages, getScope, onReset) {
 		return collectAttachmentKeys([{content}]).filter(key => attachmentState(key) === 'failed');
 	}
 	return { formatImage, attachmentUrl, attachmentState, trustedImageUrls, retryAttachment, downloadAttachment,
-		readAttachment, recoverImage, failedImages };
+		readAttachment, recoverImage, failedImages, preparedDownloads, followPreparedDownload };
 }

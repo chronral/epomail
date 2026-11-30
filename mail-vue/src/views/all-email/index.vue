@@ -116,6 +116,8 @@
               <div class="att-size">{{ formatBytes(att.size) }}</div>
               <span v-if="attachmentState(att) === 'loading'" role="status">{{ $t('loading') }}</span>
               <button v-if="attachmentState(att) === 'failed'" type="button" @click="retryAttachment(att)">{{ $t('attachmentUnavailable') }} · {{ $t('mailListLoadRetry') }}</button>
+              <a v-else-if="preparedDownloads.has(att.key)" class="att-download" :href="preparedDownloads.get(att.key).url"
+                 :download="att.filename" @click="followPreparedDownload($event, att)">{{ $t('downloadAttachment') }}</a>
               <button v-else type="button" class="att-download" :disabled="attachmentState(att) === 'loading'" :aria-label="$t('downloadAttachment') + ' ' + att.filename" @click="downloadAttachment(att)">
                 <Icon icon="system-uicons:push-down" width="20" height="20"/>
               </button>
@@ -167,7 +169,7 @@ const clearLoading = ref(false)
 
 const showDetailDrawer = ref(false)
 const currentEmail = ref(null)
-const { formatImage, attachmentState, downloadAttachment, retryAttachment, failedImages, recoverImage, trustedImageUrls } = useMailboxAttachments(() => currentEmail.value ? [currentEmail.value] : [], () => { showDetailDrawer.value = false; currentEmail.value = null })
+const { formatImage, attachmentState, downloadAttachment, preparedDownloads, followPreparedDownload, retryAttachment, failedImages, recoverImage, trustedImageUrls } = useMailboxAttachments(() => currentEmail.value ? [currentEmail.value] : [], () => { showDetailDrawer.value = false; currentEmail.value = null })
 
 onMounted(() => {
   emailStore.emailScroll = sysEmailScroll.value;

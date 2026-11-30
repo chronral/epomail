@@ -620,6 +620,8 @@
                       </button>
                       <span v-if="attachmentState(att) === 'loading'" role="status">{{ $t('loading') }}</span>
                       <button v-if="attachmentState(att) === 'failed'" type="button" @click="retryAttachment(att)">{{ $t('attachmentUnavailable') }} · {{ $t('mailListLoadRetry') }}</button>
+                      <a v-else-if="preparedDownloads.has(att.key)" class="att-download" :href="preparedDownloads.get(att.key).url"
+                         :download="att.filename" @click="followPreparedDownload($event, att)">{{ $t('downloadAttachment') }}</a>
                       <button v-else type="button" class="att-download" :disabled="attachmentState(att) === 'loading'" :aria-label="$t('downloadAttachment') + ' ' + att.filename" @click="downloadAttachment(att)">
                         <Icon icon="system-uicons:push-down" width="22" height="22"/>
                       </button>
@@ -907,6 +909,7 @@ const userStore = useUserStore();
 const emailStore = useEmailStore();
 const router = useRouter()
 const email = emailStore.contentData.email
+let previewRequest = 0
 const showPreview = ref(false)
 const srcList = reactive([])
 
@@ -937,7 +940,7 @@ const threadMessages = computed(() => {
   return [email]
 })
 
-const { formatImage, attachmentState, downloadAttachment, retryAttachment, failedImages, recoverImage, trustedImageUrls, readAttachment } = useMailboxAttachments(() => threadMessages.value, closePreview)
+const { formatImage, attachmentState, downloadAttachment, preparedDownloads, followPreparedDownload, retryAttachment, failedImages, recoverImage, trustedImageUrls, readAttachment } = useMailboxAttachments(() => threadMessages.value, closePreview)
 
 const expandedMap = reactive({})
 function isMsgExpanded(emailId, index) {
@@ -1074,13 +1077,16 @@ function toMessage(message) {
 }
 
 function closePreview() {
+  previewRequest++
   showPreview.value = false
   for (const url of srcList.splice(0)) URL.revokeObjectURL(url)
 }
 
 function showImage(att) {
   if (!isImage(att.filename)) return
+  const request = ++previewRequest
   return readAttachment(att, blob => {
+    if (request !== previewRequest) return
     closePreview()
     srcList.push(URL.createObjectURL(blob))
     showPreview.value = true

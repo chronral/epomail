@@ -38,6 +38,10 @@ before(async () => {
   auth = await vite.ssrLoadModule('@/utils/auth.js');
   globalThis.ElMessage = options => messages.push(options);
   backend = createHttpServer((req, res) => {
+    if (req.url.endsWith('/html')) {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      return res.end('<!DOCTYPE html><title>Upstream error</title>');
+    }
     const status = req.url.endsWith('/allowed') ? 200 : req.url.endsWith('/expired') ? 401 : 404;
     res.writeHead(status, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(status === 200
@@ -85,4 +89,13 @@ test('successful attachment responses still resolve and HTTP 401 still expires t
     assert.equal(auth.logouts[0][0], 'Session expired');
     assert.deepEqual(messages, []);
   } finally { messages.length = 0; auth.logouts.length = 0; }
+});
+
+
+test('an HTTP 200 HTML page yields a generic localized error without logout or sync success', async () => {
+  try {
+    await assert.rejects(http.get('/email/list/html'), {message: 'networkErrorMsg'});
+    assert.equal(messages[0].message, 'networkErrorMsg');
+    assert.deepEqual(auth.logouts, []);
+  } finally { messages.length = auth.logouts.length = 0; }
 });

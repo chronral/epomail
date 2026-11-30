@@ -31,6 +31,12 @@ http.interceptors.response.use((res) => {
         const noMsg = res.config.noMsg;
         const data = res.data
 
+        if (!data || typeof data !== 'object' || typeof data.code !== 'number') {
+            const error = new Error(i18n.global.t('networkErrorMsg'));
+            if (!noMsg) ElMessage({ message: error.message, type: 'error' });
+            return reject(error);
+        }
+
         if (res.config.url?.includes('/email/list') || res.config.url?.includes('/email/latest')) {
             useUiStore().lastSyncTime = Date.now()
         }

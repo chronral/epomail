@@ -135,10 +135,11 @@ test('expiry, same keys, preview and download reads, and bounded unavailable rec
     let downloaded;
     t.mock.method(URL,'createObjectURL', blob => { downloaded = blob; return 'blob:test'; });
     t.mock.method(globalThis,'setTimeout', () => 0);
-    const link = {click() {}};
-    globalThis.document = {createElement: () => link};
+
     await urls.downloadAttachment({key,filename:'fixture.txt'});
-    assert.equal(link.download,'fixture.txt');
+    assert.equal(urls.preparedDownloads.get(key).url, 'blob:test');
+    urls.followPreparedDownload({preventDefault: () => assert.fail('fresh checked bytes')}, {key});
+    assert.equal(urls.preparedDownloads.has(key), false);
     assert.equal(await downloaded.text(),'file contents');
     statuses = [403,404];
     let retried = null;
@@ -151,7 +152,7 @@ test('expiry, same keys, preview and download reads, and bounded unavailable rec
     urls.recoverImage(urls.attachmentUrl(key)); await flush();
     urls.recoverImage(urls.attachmentUrl(key));
     assert.equal(urls.attachmentState(key), 'failed');
-  } finally { delete globalThis.document; scope.stop(); }
+  } finally { scope.stop(); }
 });
 
 test('old signing and object reads cannot publish after alias change, logout or disposal', async t => {
@@ -176,4 +177,30 @@ test('old signing and object reads cannot publish after alias change, logout or 
     release(); await flush();
     assert.equal(urls.trustedImageUrls.value.length, 0);
   } finally { scope.stop(); fixture.intercept(null); }
+});
+
+test('second tap after expiry renews and a mailbox switch revokes prepared bytes', async t => {
+  let clock = Date.now();
+  t.mock.method(Date, 'now', () => clock);
+  t.mock.method(globalThis, 'fetch', async () => new Response('private file'));
+  const revoked = [];
+  let created = 0;
+  t.mock.method(URL, 'createObjectURL', () => 'blob:checked-' + ++created);
+  t.mock.method(URL, 'revokeObjectURL', url => revoked.push(url));
+  const {scope, identity, urls, keys: [key]} = mailbox(1);
+  const item = {key, filename: 'file.txt'};
+  try {
+    await urls.downloadAttachment(item);
+    const first = urls.preparedDownloads.get(key).url;
+    let prevented = false;
+    clock += 3601000;
+    await urls.followPreparedDownload({preventDefault() { prevented = true; }}, item);
+    assert.equal(prevented, true);
+    const second = urls.preparedDownloads.get(key).url;
+    assert.notEqual(first, second);
+    assert.deepEqual(revoked, [first]);
+    identity.value = 'user2/alias1';
+    assert.equal(urls.preparedDownloads.has(key), false);
+    assert.deepEqual(revoked, [first, second]);
+  } finally { scope.stop(); }
 });
