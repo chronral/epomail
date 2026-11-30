@@ -18,7 +18,7 @@
 
 ## 2. 迁移后远程数据库结构证据 (Non-Sensitive)
 
-经 `wrangler d1 execute epomail-staging-db --remote` 执行 `SELECT name FROM sqlite_master WHERE type='table'` 验证，全量 40 张数据表完整落盘：
+历史核验使用 Staging D1（当前复核命令为 `wrangler d1 execute epomail-staging-db --env staging --remote`） 执行 `SELECT name FROM sqlite_master WHERE type='table'` 验证，全量 40 张数据表完整落盘：
 
 ```sql
 ┌─────────────────────────────┐

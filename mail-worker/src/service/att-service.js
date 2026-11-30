@@ -535,7 +535,9 @@ const attService = {
 				const dedupe = `${owner}:${key}`;
 				if (seen.has(dedupe)) continue;
 				seen.add(dedupe);
-				rows.push({ object_key: key, user_id: owner, attempts: 0 });
+				const pending = await mailDb.prepare(`SELECT object_key, user_id, attempts FROM object_deletion_queue
+					WHERE object_key=? AND user_id=? AND status='pending'`).bind(key, owner).first();
+				if (pending) rows.push(pending);
 			}
 		} else {
 			const result = await mailDb.prepare(`
@@ -624,7 +626,7 @@ const attService = {
 				).bind(key, owner).run();
 				deleted++;
 			} catch (e) {
-				await this.scheduleDeletionRetry(mailDb, key, owner, Number(row.attempts) || 0, e.message);
+				await this.scheduleDeletionRetry(mailDb, key, owner, Number(row.attempts) || 0, e.message, e.permanentDeletionFailure);
 				failed++;
 			}
 		}
@@ -632,9 +634,9 @@ const attService = {
 		return { processed: rows.length, deleted, skipped, failed };
 	},
 
-	async scheduleDeletionRetry(mailDb, key, owner, currentAttempts, message) {
+	async scheduleDeletionRetry(mailDb, key, owner, currentAttempts, message, permanent = false) {
 		const attempts = currentAttempts + 1;
-		const exhausted = attempts >= DELETION_QUEUE_MAX_ATTEMPTS;
+		const exhausted = permanent || attempts >= DELETION_QUEUE_MAX_ATTEMPTS;
 		const delayMinutes = Math.min(5 * Math.pow(2, Math.min(currentAttempts, 7)), 720);
 
 		await mailDb.prepare(`

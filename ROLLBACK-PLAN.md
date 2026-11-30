@@ -4,7 +4,7 @@
 
 ## 锁定本次操作的环境
 
-从候选仓库启动 Bash。将 `EPOMAIL_ENV` 设为发布单上的 `staging` 或 `production`。生产使用配置顶层，Staging 使用命名环境。选定账户与制品后，在同一 shell 执行后续步骤。只读查询失败或返回的 Worker、部署、版本与发布单不符时，先纠正目标。
+从候选仓库启动 Bash。将 `EPOMAIL_ENV` 设为发布单上的 `staging` 或 `production`。两者都使用命名环境。选定账户与制品后，在同一 shell 执行后续步骤。只读查询失败或返回的 Worker、部署、版本与发布单不符时，先纠正目标。
 
 ```bash
 set -euo pipefail
@@ -13,7 +13,7 @@ worker=(pnpm --dir "$repo/mail-worker" exec wrangler)
 target=(--config "$repo/mail-worker/wrangler.toml")
 case "${EPOMAIL_ENV:?Select staging or production}" in
   staging) target+=(--env staging) ;;
-  production) ;;
+  production) target+=(--env production) ;;
   *) echo 'Unknown environment' >&2; exit 2 ;;
 esac
 "${worker[@]}" deployments status "${target[@]}" --json

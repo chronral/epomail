@@ -35,19 +35,18 @@ ENVIRONMENT = "staging"
 ALLOW_URL_INIT = "false"
 domain = ["epomail-staging.epocanvas.workers.dev"]
 admin = "admin@epomail-staging.epocanvas.workers.dev"
-EMAIL_OUTBOUND_ENABLED = "false"
+EMAIL_OUTBOUND_ENABLED = "true"
+OUTBOUND_WHITELIST_ENFORCE = "true"
 OUTBOUND_WHITELIST = "delivered@resend.dev,bounced@resend.dev,complained@resend.dev"
 ```
 
 - `ENVIRONMENT = "staging"`：强制系统进入 Staging 模式，启用严格安全网和防御逻辑。
 - `ALLOW_URL_INIT = "false"`：强制拦截通过 URL 传递密钥的 `/init` 请求，必须走安全 POST 请求头。
-- `EMAIL_OUTBOUND_ENABLED = "false"`：**全站邮件外发总熔断**，确保任何测试不会向外界产生真实邮件投递。
-- `OUTBOUND_WHITELIST`：预留白名单（仅在下一轮受控启用外发时生效，仅限官方测试沙箱收件人）。
+- 普通 Staging 启用外发并强制执行白名单。隔离的本地验收栈单独禁用外发。
+- `OUTBOUND_WHITELIST`：仅允许配置中的官方测试沙箱收件人。
 
 ---
 
 ## 3. 定时调度 (Triggers) 说明
 
-- **配置状态**：`crons = []`
-- **说明**：由于 Cloudflare Workers Free 计划对每个账户设置了总计 5 个 Cron 触发器的硬性限制（生产 Worker 已占用 2 个，监控与博客 Worker 占用了其余配额），Staging 环境显式覆盖置空 Cron，避免部署被 Cloudflare 平台拦截（错误码 10072）。
-- **测试替代方案**：定时任务逻辑（例如夜间清理、Outbox 租约检查）在测试时可通过受保护的 `/api/scheduled` 端点发起触发。
+普通 Staging 的 `[env.staging.triggers]` 配置为 `crons = ["*/5 * * * *"]`。验收记录须包含该部署自然触发的 Worker 日志和任务结果。临时迁移维护实例使用独立配置并禁用 Cron（`crons = []`），避免维护期间产生并行写入。受保护的手动触发适用于诊断，自然调度仍需独立验收。

@@ -2574,7 +2574,8 @@
               <el-tag v-if="s3TestResult.provider" size="small" type="info" effect="plain" class="latency-pill">
                 {{ s3TestResult.provider }}
               </el-tag>
-              <span class="fb-msg">{{ s3TestResult.message || s3TestResult.error }}</span>
+              <StorageProbeSteps v-if="s3TestResult.steps" :steps="s3TestResult.steps" />
+              <span v-if="!s3TestResult.steps || s3TestResult.configurationError" class="fb-msg">{{ s3TestResult.message || s3TestResult.error }}</span>
             </div>
           </div>
         </div>
@@ -3624,6 +3625,7 @@
 </template>
 
 <script setup>
+import StorageProbeSteps from "@/components/StorageProbeSteps.vue";
 import {computed, defineOptions, nextTick, onMounted, onUnmounted, reactive, ref, watch} from "vue";
 import {deleteBackground, setBackground, setBlackList, settingQuery, settingSet, sendWelcomeEmail, sendGlobalEmail, getGlobalEmailConfig, testS3Setting, getDbStatus, testDbSetting, scanStorage, cleanupStorage, testAiSetting, fetchAiModels, verifyOauthProvider} from "@/request/setting.js";
 import { roleRoleList } from "@/request/role.js";
@@ -6033,12 +6035,12 @@ async function handleQuickTestStorageAndDb() {
     const dbData = dbRes.status === 'fulfilled' ? (dbRes.value?.data !== undefined ? dbRes.value.data : dbRes.value) : null
     const s3Data = s3Res.status === 'fulfilled' ? (s3Res.value?.data !== undefined ? s3Res.value.data : s3Res.value) : null
 
-    if (dbData?.ok && (!s3Data || s3Data.ok)) {
+    if (dbData?.ok && s3Data?.ok) {
       ElMessage.success(t('systemDiagnosticSuccess', { dbMs: dbData.latencyMs, s3Ms: s3Data?.latencyMs || 2 }))
     } else {
       const errs = []
-      if (dbData && !dbData.ok) errs.push(`${t('diagDbLabel')}: ${dbData.message}`)
-      if (s3Data && !s3Data.ok) errs.push(`${t('diagStorageLabel')}: ${s3Data.message}`)
+      if (!dbData?.ok) errs.push(`${t('diagDbLabel')}: ${dbData?.message || t('connectivityDiagnoseAbnormal')}`)
+      if (!s3Data?.ok) errs.push(`${t('diagStorageLabel')}: ${s3Data?.message || t('connectivityDiagnoseAbnormal')}`)
       ElMessage.error(t('systemDiagnosticFailed', { errors: errs.join(' | ') }))
     }
     loadDbStatus()

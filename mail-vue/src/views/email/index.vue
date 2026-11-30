@@ -29,10 +29,12 @@ import {useSettingStore} from "@/store/setting.js";
 import emailScroll from "@/components/email-scroll/index.vue"
 import {emailList, emailDelete, emailLatest, emailRead} from "@/request/email.js";
 import {starAdd, starCancel} from "@/request/star.js";
-import {defineOptions, h, onMounted, reactive, ref, watch} from "vue";
+import {computed, defineOptions, h, onMounted, onActivated, onDeactivated, reactive, ref, watch} from "vue";
 import {sleep} from "@/utils/time-utils.js";
 import router from "@/router/index.js";
 import {Icon} from "@iconify/vue";
+import { isSameTabIdentity, resolveTabSession } from '@/utils/tab-session.js';
+import { useTabSessionId } from '@/utils/use-tab-session-id.js';
 import { useRoute } from 'vue-router'
 
 import { useEmailPolling } from '@/utils/use-email-polling.js';
@@ -55,9 +57,24 @@ onMounted(() => {
 })
 
 
-watch(() => accountStore.currentAccountId, () => {
-  scroll.value.refreshList();
+const sessionId = useTabSessionId();
+watch([() => accountStore.currentAccountId, sessionId], () => {
+  if (sessionId.value) scroll.value?.refreshList?.();
 })
+
+// Keep-alive keeps the inbox mounted while Sent or a draft is displayed.
+const active = ref(false);
+const observed = new Map();
+const deliveryKey = computed(() => (sessionId.value || '') + '/' +
+  (Number(accountStore.currentAccount.allReceive) ? '*' : accountStore.currentAccountId));
+watch(() => [active.value, deliveryKey.value, emailStore.inboxChanges[deliveryKey.value]], ([visible, key, revision]) => {
+  if (visible && revision && observed.get(key) !== revision) {
+    observed.set(key, revision);
+    scroll.value.refreshDelivery();
+  }
+}, { flush: 'post' });
+onActivated(() => { active.value = true; });
+onDeactivated(() => { active.value = false; });
 
 function changeTimeSort() {
   params.timeSort = params.timeSort ? 0 : 1
@@ -120,9 +137,11 @@ function cancelStar(email) {
 }
 
 function getEmailList(emailId, size) {
+  const owner = resolveTabSession();
   const accountId =  accountStore.currentAccountId;
   const allReceive = accountStore.currentAccount.allReceive;
   return emailList(accountId, allReceive, emailId, params.timeSort, size, 0, undefined, emailStore.searchParsed.keyword).then(data => {
+    if (!isSameTabIdentity(owner, resolveTabSession())) throw new Error('Mailbox session changed');
     data.latestEmail.reqAccountId = accountId;
     data.latestEmail.allReceive = allReceive;
     return data;

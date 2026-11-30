@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { emailSidebarStats } from '@/request/email.js'
+import { resolveTabSession, isSameTabIdentity } from '@/utils/tab-session.js'
 import router from '@/router/index.js'
 
 export const useEmailStore = defineStore('email', {
@@ -19,6 +20,9 @@ export const useEmailStore = defineStore('email', {
         sendScroll: null,
         searchKeyword: '',
         sidebarStats: {},
+        inboxChanges: {},
+        inboxRevision: 0,
+        sidebarRequest: 0,
     }),
     actions: {
         openEmail(email, { delType = 'logic', showUnread = true, showStar = true, showReply = true, routeName = null } = {}) {
@@ -52,10 +56,19 @@ export const useEmailStore = defineStore('email', {
                 }).catch(() => {});
             }
         },
+        recordLocalDelivery(owner, accountIds) {
+            if (!isSameTabIdentity(owner, resolveTabSession()) || !accountIds?.length) return;
+            const revision = ++this.inboxRevision;
+            for (const id of accountIds) this.inboxChanges[owner.sessionId + '/' + id] = revision;
+            this.inboxChanges[owner.sessionId + '/*'] = revision;
+            void this.refreshSidebarStats();
+        },
         async refreshSidebarStats() {
+            const owner = resolveTabSession();
+            const request = ++this.sidebarRequest;
             try {
                 const data = await emailSidebarStats()
-                if (data) {
+                if (data && request === this.sidebarRequest && isSameTabIdentity(owner, resolveTabSession())) {
                     this.sidebarStats = data
                 }
             } catch (e) {

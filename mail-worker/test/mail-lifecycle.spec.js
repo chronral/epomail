@@ -5,6 +5,7 @@ import { getMailDb, getUserDb } from '../src/utils/db-accessor.js';
 import lifecycle, { MAIL_LIFECYCLE_LIMITS } from '../src/service/mail-lifecycle-service.js';
 import attService from '../src/service/att-service.js';
 import r2Service from '../src/service/r2-service.js';
+import s3Service from '../src/service/s3-service.js';
 import emailCryptoUtils from '../src/utils/email-crypto-utils.js';
 import { emailConst } from '../src/const/entity-const.js';
 import { assertSystemStorageCanChange } from '../src/service/privacy-revocation-service.js';
@@ -406,6 +407,23 @@ describe('Production mail lifecycle on independent real D1 databases', () => {
 			expect(await attService.drainObjectDeletionQueue(f.c)).toMatchObject({ deleted: 1 });
 			expect(await env.kv.get(key)).toBeNull();
 			expect(await queue(key)).toEqual([]);
+		});
+	});
+
+	it('retains a permanent S3 failure in the durable queue without retrying it', async () => {
+		await withFixture(async f => {
+			const id = await f.mail();
+			const key = await f.attachment(id);
+			vi.spyOn(r2Service, 'resolveStorage').mockResolvedValue({ type: 'USER_S3', config: { bucket: 'fixture' } });
+			const send = vi.fn().mockRejectedValue(Object.assign(new Error('denied'),
+				{ name: 'AccessDenied', $metadata: { httpStatusCode: 403 } }));
+			vi.spyOn(s3Service, 'client').mockResolvedValue({ send });
+			await lifecycle.cascadeDeleteEmails(f.c, f.owner.userId, [id]);
+			expect(await attService.drainObjectDeletionQueue(f.c)).toMatchObject({ failed: 1, deleted: 0 });
+			expect((await queue(key))[0]).toMatchObject({ status: 'failed', attempts: 1, last_error: expect.stringContaining('AccessDenied') });
+			await attService.drainObjectDeletionQueue(f.c, [{ key, userId: f.owner.userId }]);
+			expect(send).toHaveBeenCalledTimes(1);
+			expect((await queue(key))[0].status).toBe('failed');
 		});
 	});
 

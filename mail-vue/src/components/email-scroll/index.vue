@@ -534,6 +534,7 @@ function displaySnippet(text) {
 
 defineExpose({
   refreshList,
+  refreshDelivery: () => getEmailList('delivery'),
   deleteEmail,
   addItem,
   handleList,
@@ -1275,6 +1276,9 @@ function getEmailList(refresh = false) {
   // new mailbox state.
   if (reqLock && !refresh) return;
 
+  const delivery = refresh === 'delivery';
+  const pageCount = delivery ? Math.max(1, Math.ceil(emailList.length / queryParam.size)) : 1;
+  const selected = delivery ? new Set(emailList.filter(row => row.checked).map(row => row.emailId)) : null;
   const seq = ++requestSeq;
   let emailId = emailList.length > 0 ? emailList.at(-1).emailId : 0;
 
@@ -1288,10 +1292,12 @@ function getEmailList(refresh = false) {
     }
 
   } else {
-    getSkeletonRows()
     emailId = 0
-    loading.value = true
-    scrollTop = 0
+    if (!delivery) {
+      getSkeletonRows()
+      loading.value = true
+      scrollTop = 0
+    }
   }
 
   if (emailList.length === 0) {
@@ -1302,7 +1308,17 @@ function getEmailList(refresh = false) {
   loadError.value = null
   let start = Date.now();
 
-  Promise.resolve().then(() => props.getEmailList(emailId, queryParam.size)).then(async data => {
+  Promise.resolve().then(async () => {
+    const first = await props.getEmailList(emailId, queryParam.size);
+    let last = first;
+    const rows = [...first.list];
+    for (let page = 1; page < pageCount && seq === requestSeq; page++) {
+      if (last.complete || last.list.length < queryParam.size) break;
+      last = await props.getEmailList(last.list.at(-1).emailId, queryParam.size);
+      rows.push(...last.list);
+    }
+    return { ...first, list: rows, complete: last.complete || last.list.length < queryParam.size };
+  }).then(async data => {
     if (seq !== requestSeq) return;
     let end = Date.now();
     let duration = end - start;
@@ -1314,7 +1330,7 @@ function getEmailList(refresh = false) {
 
     let list = data.list.map(item => ({
       ...item,
-      checked: false
+      checked: selected?.has(item.emailId) || false
     }));
 
 
@@ -1326,7 +1342,7 @@ function getEmailList(refresh = false) {
 
     handleList(list);
     emailList.push(...list);
-    if (refresh) scrollbarRef.value?.setScrollTop(0);
+    if (refresh && !delivery) scrollbarRef.value?.setScrollTop(0);
 
     noLoading.value = data.complete === true || data.list.length < queryParam.size;
     followLoading.value = !noLoading.value;
@@ -1336,7 +1352,7 @@ function getEmailList(refresh = false) {
     if (seq !== requestSeq) return
     firstLoad.value = false
     followLoading.value = false
-    if (refresh) {
+    if (refresh && !delivery) {
       emailList.length = 0
       total.value = 0
     }

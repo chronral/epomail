@@ -85,7 +85,10 @@ async function sendReaderFixtures(page) {
 		await request('email/send', {
 			...ordinary, accountId: (accounts.list ?? accounts)[0].accountId, receiveEmail: ['admin@example.com'],
 			text: 'Friday at nine', sendType: 0, attachments: [{ filename: 'private.txt', type: 'text/plain',
-				content: 'data:text/plain;base64,' + btoa('private browser attachment') }], idempotencyKey: 'reader-e2e-ordinary'
+				content: 'data:text/plain;base64,' + btoa('private browser attachment') }, {
+				filename: 'preview.png', type: 'image/png',
+				content: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ZkAAAAASUVORK5CYII='
+			}], idempotencyKey: 'reader-e2e-ordinary'
 		});
 		await request('setting/set', { r2Domain: 'https://public-objects.invalid' });
 	}, { notice: legacyNotice, ordinary: ordinaryMail });
@@ -570,10 +573,14 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 		return route.abort();
 	});
 	await checkMailReadability(mobile, ordinaryMail.subject, 'ordinary mail');
-	const attachmentLink = mobile.locator('.att-item a[download]').first();
-	await attachmentLink.waitFor({ state: 'visible' });
-	await mobile.waitForFunction(() => document.querySelector('.att-item a[download]')?.getAttribute('href')?.includes('sig='));
-	const attachmentUrl = new URL(await attachmentLink.getAttribute('href'), base);
+	const attachmentLink = mobile.getByRole('button', { name: /private\.txt$/ });
+	const [download, objectResponse] = await Promise.all([
+		mobile.waitForEvent('download'),
+		mobile.waitForResponse(res => new URL(res.url()).pathname.startsWith('/oss/attachments/') && res.request().resourceType() === 'fetch'),
+		attachmentLink.click()
+	]);
+	assert.equal(await download.failure(), null);
+	const attachmentUrl = new URL(objectResponse.url());
 	const attachmentResponse = await fetch(attachmentUrl);
 	const attachmentBody = await attachmentResponse.text();
 	const unsignedResponse = await fetch(new URL(attachmentUrl.pathname, base));
@@ -585,6 +592,15 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 		assert.equal(attachmentBody, 'private browser attachment');
 		assert.equal(unsignedResponse.status, 404);
 	});
+	const previewButton = mobile.getByRole('button', { name: /^预览 preview\.png$/ });
+	await previewButton.focus();
+	await mobile.keyboard.press('Enter');
+	const preview = mobile.locator('.el-image-viewer__img');
+	await preview.waitFor();
+	const imageWidth = await preview.evaluate(async img => { await img.decode(); return img.naturalWidth; });
+	check('keyboard preview opens the checked image bytes', () => assert.equal(imageWidth, 1));
+	await mobile.keyboard.press('Escape');
+	await preview.waitFor({ state: 'hidden' });
 	if (process.env.EPOMAIL_SCREENSHOT_DIR) {
 		const fs = await import('node:fs/promises');
 		const path = await import('node:path');
@@ -627,9 +643,46 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 	await checkWelcomeEmblem(mobile, 'stored official notice');
 	await phone.close();
 
+	// Start with a real, cached Main view. Keep the server's default polling
+	// setting disabled throughout both sends and navigate solely through the UI.
+	await page.goto(`${base}/mail/u/0/#inbox`);
+	await page.locator('button.email-subject-text').first().waitFor();
+	const polling = await page.evaluate(async () => {
+		const { token } = JSON.parse(sessionStorage.getItem('epomail_tab_identity'));
+		const response = await fetch('/api/setting/query', { headers: { token } });
+		return (await response.json()).data.autoRefresh;
+	});
+	assert.equal(Number(polling), 0);
+	for (const fromSent of [true, false]) {
+		if (fromSent) await page.getByRole('button', { name: /^Sent/ }).first().click();
+		const subject = fromSent ? 'Receipt while Main is cached' : 'Receipt while Main is open';
+		await page.getByRole('button', { name: 'Compose', exact: true }).click();
+		await recipient.fill('admin@example.com');
+		await recipient.press('Enter');
+		await composer.getByRole('textbox', { name: 'Subject' }).fill(subject);
+		await composer.frameLocator('iframe').locator('body').fill('Local receipt walkthrough.');
+		const post = page.waitForResponse(r => new URL(r.url()).pathname === '/api/email/send' && r.request().method() === 'POST');
+		const counts = page.waitForResponse(r => new URL(r.url()).pathname === '/api/email/sidebarStats');
+		await composer.getByRole('button', { name: 'Send', exact: true }).click();
+		const result = await (await post).json();
+		assert.equal(result.data[0].deliveredAccountIds.length, 1);
+		await composer.waitFor({ state: 'hidden' });
+		assert.ok((await counts).ok());
+		if (fromSent) {
+			await page.getByRole('button', { name: subject, exact: true }).first().waitFor();
+			await page.getByRole('button', { name: /^Main/ }).first().click();
+		}
+		await page.getByRole('button', { name: subject, exact: true }).first().waitFor();
+		check(subject + ' with polling off', () => assert.match(page.url(), /#inbox/));
+		if (fromSent && process.env.EPOMAIL_SCREENSHOT_DIR) {
+			const path = await import('node:path');
+			await page.screenshot({ path: path.join(process.env.EPOMAIL_SCREENSHOT_DIR, 'inbox-after-local-delivery.png') });
+		}
+	}
+
 	// 5. Expired session is forced back to the login app.
 	await page.evaluate(() => localStorage.clear());
-	await page.goto(`${base}/mail/u/0/#inbox`, { waitUntil: 'domcontentloaded' });
+	await page.reload({ waitUntil: 'domcontentloaded' });
 	await page.waitForURL(/\/login\//, { timeout: 45000, waitUntil: 'commit' });
 	check('missing token redirects to /login/', () => {
 		assert.match(page.url(), /\/login\//);

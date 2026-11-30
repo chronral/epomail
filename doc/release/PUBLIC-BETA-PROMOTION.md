@@ -10,7 +10,7 @@
 
 Quality Gates 从同一提交检出两份绝对路径不同的干净工作树，在各自的依赖目录和 Wrangler 输出目录独立构建，逐字节比较完整归档后再验证并上传。两端 Vite 清单、受 Git 跟踪的公共文件及 PWA 输出共同界定发布资产。Wrangler 执行记录和临时构建清单留在构建目录内。仓库内源码路径、归档文件顺序、权限和时间统一规范化。门禁仍须验收实际发布分支 CI 产生的归档。
 
-在相同版本的 Node、pnpm、GNU tar 和 gzip 环境中，使用项目锁文件安装依赖。在干净 checkout 的仓库根运行以下命令，两个指定的输出目录须为新的仓库外路径。
+在相同版本的 Node、pnpm、GNU tar 和 gzip 环境中，使用项目锁文件安装依赖。在干净 checkout 的仓库根运行以下命令，两个指定的输出目录须为新的仓库外路径。构建使用命名的 production 环境执行本地 dry-run。解包后对同一归档使用 `--env staging --no-bundle` 做部署预检。
 
 ```sh
 sha=$(git rev-parse HEAD)

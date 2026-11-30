@@ -7,7 +7,7 @@ import email from '../entity/email';
 import { auditLog } from '../entity/audit-log';
 import auditService from './audit-service';
 import { attConst, emailConst, isDel, settingConst } from '../const/entity-const';
-import { and, desc, eq, gt, inArray, lt, count, asc, sql, ne, or, like, lte, gte } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, lt, count, asc, sql, ne, or, like, lte, gte, getTableColumns } from 'drizzle-orm';
 import { star } from '../entity/star';
 import settingService from './setting-service';
 import accountService from './account-service';
@@ -1145,7 +1145,13 @@ const emailService = {
 		const readArchived = async (task, knownEmptyAttachments = false) => {
 			const database = orm(c);
 			const scope = and(eq(email.outboundTaskId, task.task_id), eq(email.userId, userId), eq(email.accountId, accountId));
-			const rowQuery = database.select().from(email).where(scope);
+			// Read confirmed aliases with the archive, including the fast text-only path.
+			const projection = task.provider === 'local' ? { ...getTableColumns(email),
+				receiptAccounts: sql`(SELECT json_group_array(DISTINCT e.account_id) FROM mail_local_delivery d
+					JOIN email e ON e.email_id=d.email_id AND e.user_id=${userId}
+					WHERE d.task_id=${task.task_id} AND d.state='DELIVERED')`
+			} : getTableColumns(email);
+			const rowQuery = database.select(projection).from(email).where(scope);
 			let row, attList = [];
 			if (knownEmptyAttachments) {
 				row = await rowQuery.get();
@@ -1159,6 +1165,11 @@ const emailService = {
 			if (!row) throw new BizError('The accepted send record requires reconciliation', 503, 'outbound_archive_missing');
 			if (emailCryptoUtils.ENCRYPTED_FIELDS.some(field => String(row[field] || '').startsWith(emailCryptoUtils.CIPHER_PREFIX))) {
 				row = await emailCryptoUtils.decryptEmailRecord(row, await emailCryptoUtils.getEmailRecordKey(c.env, userId, [row]));
+			}
+			if (row.receiptAccounts) {
+				const accounts = JSON.parse(row.receiptAccounts);
+				delete row.receiptAccounts;
+				if (accounts.length) row.deliveredAccountIds = accounts;
 			}
 			if (task.provider === 'local' && row.status === emailConst.status.BOUNCED) {
 				const status = await readSendStatus(c, userId, accountId, idempotencyKey);

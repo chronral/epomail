@@ -117,10 +117,8 @@ import {useEmailStore} from "@/store/email.js";
 import {fileToBase64, formatBytes} from "@/utils/file-utils.js";
 import {getIconByName} from "@/utils/icon-utils.js";
 import sendPercent from "@/components/send-percent/index.vue"
-import {toOssDomain} from "@/utils/convert.js";
-import {signObjectUrls} from "@/request/object.js";
+import {useMailboxAttachments} from "@/utils/mailbox-attachments.js";
 import {formatDetailDate} from "@/utils/day.js";
-import {useSettingStore} from "@/store/setting.js";
 import {userDraftStore} from "@/store/draft.js";
 import {useWriterStore} from "@/store/writer.js";
 import db from "@/db/db.js";
@@ -142,7 +140,8 @@ const {t} = useI18n()
 const writerStore = useWriterStore();
 writerStore.bindIdentity();
 const draftStore = userDraftStore()
-const settingStore = useSettingStore()
+const quote = ref(null);
+const quoteAttachments = useMailboxAttachments(() => quote.value ? [quote.value] : []);
 const emailStore = useEmailStore();
 const accountStore = useAccountStore()
 const editor = ref({})
@@ -338,8 +337,9 @@ watch(form, () => {
   if (show.value && !openingDraft && !busy.value && !attemptKey.value) saveDraft().catch(() => {})
 }, { deep: true })
 
-function completeSend(target, outcome) {
+function completeSend(target, result) {
   if (!isCurrent(target)) return
+  const outcome = result?.deliveryOutcome
   const title = outcome === 'PARTIALLY_BOUNCED' ? t('composeAttemptMixed') :
     outcome === 'BOUNCED' ? t('bounced') : t('sendSuccessMsg')
   ElNotification({ title, message: form.subject, type: outcome ? 'warning' : 'success', position: 'bottom-right' })
@@ -352,11 +352,13 @@ function completeSend(target, outcome) {
 }
 
 async function readAttempt(target, key) {
+  const sender = owner
   const result = await emailSendStatus(form.accountId, key)
+  if (result?.state === 'ACCEPTED') emailStore.recordLocalDelivery(sender, result.deliveredAccountIds)
   if (!isCurrent(target)) return
   if (result?.state === 'ACCEPTED') {
     await target.finish(key, true)
-    completeSend(target, result.deliveryOutcome)
+    completeSend(target, result)
   } else if (result?.state === 'FAILED') {
     await target.finish(key, false)
     if (!isCurrent(target)) return
@@ -425,6 +427,7 @@ async function sendEmail() {
   const retrying = Boolean(attemptKey.value)
   if (retrying && !['NOT_FOUND', 'PENDING'].includes(attemptState.value)) return
   const target = session
+  const sender = owner
   busy.value = true
   const progressMessage = ElMessage({ message: () => h(sendPercent, {value: percent.value, desc: t('sending')}),
     plain: true, duration: 0, customClass: 'message-bottom' })
@@ -437,8 +440,9 @@ async function sendEmail() {
     const emails = await emailSend(prepared.body, e => {
       if (isCurrent(target) && e.total) percent.value = Math.round(e.loaded * 98 / e.total)
     }, { idempotencyKey: prepared.key })
+    emailStore.recordLocalDelivery(sender, emails?.[0]?.deliveredAccountIds)
     await target.finish(prepared.key, true)
-    completeSend(target, emails?.[0]?.deliveryOutcome)
+    completeSend(target, emails?.[0])
   } catch (error) {
     if (!isCurrent(target)) return
     if (!prepared) { saveState.value = 'error'; ElMessage.error(t('composeDraftSaveFailed')); return }
@@ -469,6 +473,7 @@ async function sendEmail() {
 
 function resetForm() {
   generation++
+  quote.value = null
   session = null
   owner = null
   busy.value = false
@@ -501,7 +506,7 @@ function focusChange() {
 function openForward(email) {
   if (show.value) return
   resetForm();
-  const frame = generation
+  const quoteCurrent = captureQuoteContext()
 
   email.subject = email.subject || ''
 
@@ -511,9 +516,10 @@ function openForward(email) {
   defValue.value = ''
 
   setTimeout(async () => {
-    const forwarded = await formatImageAsync(email.content) ||
+    if (!quoteCurrent()) return
+    const forwarded = await formatImageAsync(email.content, quoteCurrent) ||
       `<pre style="font-family: inherit;word-break: break-word;white-space: pre-wrap;margin: 0">${email.text}</pre>`
-    if (generation !== frame || show.value) return
+    if (!quoteCurrent()) return
     defValue.value = `
       ${forwarded}
     `
@@ -528,7 +534,7 @@ function openReply(email) {
 
   if (show.value) return
   resetForm();
-  const frame = generation
+  const quoteCurrent = captureQuoteContext()
 
   email.subject = email.subject || ''
 
@@ -544,9 +550,10 @@ function openReply(email) {
   defValue.value = ''
 
   setTimeout(async () => {
-    const quoted = await formatImageAsync(email.content) ||
+    if (!quoteCurrent()) return
+    const quoted = await formatImageAsync(email.content, quoteCurrent) ||
       `<pre style="font-family: inherit;word-break: break-word;white-space: pre-wrap;margin: 0">${email.text}</pre>`
-    if (generation !== frame || show.value) return
+    if (!quoteCurrent()) return
     defValue.value = `
     <div></div>
     <div>
@@ -568,7 +575,7 @@ function openReply(email) {
 function openReplyAll(email) {
   if (show.value) return
   resetForm();
-  const frame = generation
+  const quoteCurrent = captureQuoteContext()
 
   email.subject = email.subject || '';
 
@@ -613,9 +620,10 @@ function openReplyAll(email) {
   defValue.value = '';
 
   setTimeout(async () => {
-    const quoted = await formatImageAsync(email.content) ||
+    if (!quoteCurrent()) return
+    const quoted = await formatImageAsync(email.content, quoteCurrent) ||
       `<pre style="font-family: inherit;word-break: break-word;white-space: pre-wrap;margin: 0">${email.text}</pre>`
-    if (generation !== frame || show.value) return
+    if (!quoteCurrent()) return
     defValue.value = `
     <div></div>
     <div>
@@ -633,29 +641,30 @@ function openReplyAll(email) {
   });
 }
 
-/**
- * Resolve forwarded/replied inline images. With no public object domain the
- * worker requires short-lived capability URLs, so signing must finish before
- * the quoted HTML is injected into the editor.
- */
-async function formatImageAsync(content) {
-  content = content || '';
-  const domain = toOssDomain(settingStore.settings.r2Domain);
-  if (domain) return content.replace(/{{domain}}/g, domain + '/');
+// Materialize only quoted private raster images through the checked object reader.
+// Drafts can outlive a signed URL. The send pipeline already imports embedded images.
+function captureQuoteContext() {
+  const frame = generation;
+  const identity = resolveTabSession();
+  const alias = accountStore.currentAccountId;
+  return () => !show.value && frame === generation && alias === accountStore.currentAccountId &&
+    isSameTabIdentity(identity, resolveTabSession());
+}
 
-  const keys = [...new Set(
-    [...content.matchAll(/{{domain}}(attachments\/[A-Za-z0-9._-]+)/g)].map(match => match[1])
-  )];
-  let urls = {};
-  if (keys.length > 0) {
-    try {
-      const response = await signObjectUrls(keys);
-      urls = response?.urls || {};
-    } catch (_) {}
+async function formatImageAsync(content, quoteCurrent) {
+  if (!content) return '';
+  quote.value = { content };
+  const pattern = /(["'])(?:{{domain}}|\/)?(attachments\/[A-Za-z0-9._/-]+)\1/g;
+  const images = new Map();
+  for (const [, , key] of content.matchAll(pattern)) {
+    if (!quoteCurrent()) return '';
+    if (images.has(key)) continue;
+    const source = await quoteAttachments.readAttachment(key, blob =>
+      /^image\/(png|jpeg|gif|webp|avif)$/i.test(blob.type) ? fileToBase64(blob, true) : '');
+    images.set(key, source || '');
   }
-  return content
-    .replace(/{{domain}}(attachments\/[A-Za-z0-9._-]+)/g, (match, key) => urls[key] || '')
-    .replace(/{{domain}}/g, '/');
+  return content.replace(pattern, (_, delimiter, key) => delimiter + images.get(key) + delimiter)
+    .replace(/{{domain}}static\//g, '/oss/static/');
 }
 
 function open() {
@@ -730,6 +739,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  generation++
   unsubscribe()
   window.removeEventListener('beforeunload', warnUnsaved)
   window.removeEventListener('keydown', handleKeyDown);

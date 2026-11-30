@@ -101,9 +101,16 @@ describe('Object ownership and capability signing', () => {
 		const response = await SELF.fetch('http://example.com/api/oss-url/batch', {
 			method: 'POST',
 			headers: { Authorization: user2Token, 'Content-Type': 'application/json' },
-			body: JSON.stringify({ keys: ['attachments/owned-by-2.txt', 'attachments/owned-by-3.txt'] })
+			body: JSON.stringify({ keys: ['attachments/owned-by-2.txt', 'attachments/owned-by-3.txt', 'attachments/absent.txt'] })
 		});
 		const body = await response.json();
+		expect(body.data.unavailable).toEqual(['attachments/owned-by-3.txt', 'attachments/absent.txt']);
+		const keys = Array.from({length: 201}, (_, i) => 'attachments/key-' + i);
+		const sign = keys => SELF.fetch('http://example.com/api/oss-url/batch', {
+			method: 'POST', headers: { Authorization: user2Token, 'Content-Type': 'application/json' }, body: JSON.stringify({keys})
+		});
+		expect((await sign(keys)).status).toBe(400);
+		expect((await sign([...keys.slice(0, 200), keys[0]])).status).toBe(200);
 		expect(body.code).toBe(200);
 		expect(body.data.urls['attachments/owned-by-2.txt']).toBeTruthy();
 		expect(body.data.urls['attachments/owned-by-3.txt']).toBeUndefined();

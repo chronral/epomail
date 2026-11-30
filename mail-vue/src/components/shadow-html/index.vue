@@ -21,6 +21,7 @@ import { MAIL_SANITIZE_OPTIONS, prepareMailContent } from '@/utils/mail-content-
 
 const uiStore = useUiStore();
 
+const emit = defineEmits(['attachment-error']);
 const props = defineProps({
   html: {
     type: String,
@@ -176,6 +177,12 @@ function layoutTables() {
 
 onMounted(() => {
   shadowRoot = container.value.attachShadow({ mode: 'open' })
+  shadowRoot.addEventListener('error', event => {
+    if (event.target.tagName !== 'IMG') return;
+    const url = new URL(event.target.src, location.href);
+    const path = url.pathname + url.search;
+    if (url.origin === location.origin && props.trustedImageUrls.includes(path)) emit('attachment-error', path);
+  }, true);
   layoutObserver = new ResizeObserver(layoutTables)
   updateContent()
 })

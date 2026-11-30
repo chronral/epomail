@@ -14,7 +14,7 @@
 | 缺口类别 | 检查项目 | 当前 Staging 实际状态 | 阻塞程度 | 真实环境差距根因与审计证据 |
 | :--- | :--- | :--- | :--- | :--- |
 | **版本漂移** | Worker 代码同步 | **BEHIND** (`fecde6d` vs HEAD RC) | **阻断** | 当前 Staging 运行的代码为历史部署版本 `b7962593-5735-4783-a7c4-7c9a302da341`，尚未部署本次 B1–B12 安全加固补丁。在获得授权重新部署前，Staging 运行逻辑与最新 RC 存在版本漂移。 |
-| **平台配额** | Cron 定时触发器 | **EMPTY** (`crons = []`) | **限制项** | Cloudflare 免费计划（Account: `0a1276d9d2f920936dc2f3eda8c126f8`）全局限额 5 个 Cron 触发器，已完全被占用。Staging 的 `wrangler.toml` 保持 `crons = []` 以避免触发 Cloudflare 10072 部署错误。后台过期会话清理、限流计数重置与对账补偿在 Staging 无法由边缘定时器自动拉起，需通过外部 HTTP 携带 `x-scheduled-secret` 手动触发。 |
+| **平台配额** | Cron 定时触发器 | 每 5 分钟 | 待云端验收 | 普通 Staging 使用 `*/5 * * * *`，临时迁移维护实例禁用 Cron。核实目标部署的实际触发记录。 |
 | **邮件接收** | Inbound Email Routing | **UNVERIFIED** | **阻断** | Cloudflare Email Routing 严格要求挂载在用户托管的 Apex / Subdomain Zone 域名上。Staging 直接运行于 `epomail-staging.epocanvas.workers.dev`，无法在 Cloudflare 平台为其配置入站路由规则。公网真实入站接收在 Staging 处于未打通状态。 |
 | **邮件外发** | Outbound Delivery | **DISABLED** / **UNVERIFIED** | **受控阻断** | `EMAIL_OUTBOUND_ENABLED` 硬性设为 `"false"`；Staging Secret 中未注入真实的 Resend / Mailjet 沙箱 API Key。外发拦截符合公测初期最小受控暴露原则，但真实公网投递未经验收。 |
 | **第三方 Webhook** | Webhook 验签回调 | **UNVERIFIED** | **阻断** | Resend / Mailjet 的真实 Webhook 签名公钥未在 Staging 注入，真实公网事件投递与验签未完成联调。 |

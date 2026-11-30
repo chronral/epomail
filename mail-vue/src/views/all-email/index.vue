@@ -97,7 +97,8 @@
 
         <el-scrollbar class="detail-body-scrollbar">
           <div class="email-body-content">
-            <ShadowHtml class="shadow-html" :official="currentEmail.isOfficial === 1" :html="formatImage(currentEmail.content)" :message-key="currentEmail.emailId || currentEmail.hash" :trusted-image-urls="trustedImageUrls" v-if="currentEmail.content" />
+            <button v-if="failedImages(currentEmail.content).length" class="attachment-retry" type="button" @click="failedImages(currentEmail.content).forEach(retryAttachment)">{{ $t('attachmentUnavailable') }} · {{ $t('mailListLoadRetry') }}</button>
+                <ShadowHtml @attachment-error="recoverImage" class="shadow-html" :official="currentEmail.isOfficial === 1" :html="formatImage(currentEmail.content)" :message-key="currentEmail.emailId || currentEmail.hash" :trusted-image-urls="trustedImageUrls" v-if="currentEmail.content" />
             <pre v-else class="email-text">{{ currentEmail.text || $t('noContent') }}</pre>
           </div>
         </el-scrollbar>
@@ -113,9 +114,11 @@
               </div>
               <div class="att-name" :title="att.filename">{{ att.filename }}</div>
               <div class="att-size">{{ formatBytes(att.size) }}</div>
-              <a :href="attachmentUrl(att)" download class="att-download" target="_blank">
+              <span v-if="attachmentState(att) === 'loading'" role="status">{{ $t('loading') }}</span>
+              <button v-if="attachmentState(att) === 'failed'" type="button" @click="retryAttachment(att)">{{ $t('attachmentUnavailable') }} · {{ $t('mailListLoadRetry') }}</button>
+              <button v-else type="button" class="att-download" :disabled="attachmentState(att) === 'loading'" :aria-label="$t('downloadAttachment') + ' ' + att.filename" @click="downloadAttachment(att)">
                 <Icon icon="system-uicons:push-down" width="20" height="20"/>
-              </a>
+              </button>
             </div>
           </div>
         </div>
@@ -146,7 +149,7 @@ import {useSettingStore} from "@/store/setting.js";
 import { useRoute } from 'vue-router';
 import {getIconByName} from "@/utils/icon-utils.js";
 import {formatBytes} from "@/utils/file-utils.js";
-import {useAttachmentUrls} from "@/utils/attachment-urls.js";
+import {useMailboxAttachments} from "@/utils/mailbox-attachments.js";
 defineOptions({
   name: 'manage-mail'
 })
@@ -164,7 +167,7 @@ const clearLoading = ref(false)
 
 const showDetailDrawer = ref(false)
 const currentEmail = ref(null)
-const { formatImage, attachmentUrl, trustedImageUrls } = useAttachmentUrls(() => currentEmail.value ? [currentEmail.value] : [])
+const { formatImage, attachmentState, downloadAttachment, retryAttachment, failedImages, recoverImage, trustedImageUrls } = useMailboxAttachments(() => currentEmail.value ? [currentEmail.value] : [], () => { showDetailDrawer.value = false; currentEmail.value = null })
 
 onMounted(() => {
   emailStore.emailScroll = sysEmailScroll.value;

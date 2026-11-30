@@ -887,7 +887,8 @@
                 {{ userByoTestResult.provider }}
               </el-tag>
             </div>
-            <div class="fb-msg">{{ userByoTestResult.message || userByoTestResult.error }}</div>
+            <StorageProbeSteps v-if="userByoTestResult.steps" :steps="userByoTestResult.steps" />
+              <div v-if="!userByoTestResult.steps || userByoTestResult.configurationError" class="fb-msg">{{ userByoTestResult.message || userByoTestResult.error }}</div>
           </div>
         </div>
       </div>
@@ -988,6 +989,7 @@
 </template>
 
 <script setup>
+import StorageProbeSteps from "@/components/StorageProbeSteps.vue";
 import { ref, reactive, computed, onMounted, defineOptions, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'

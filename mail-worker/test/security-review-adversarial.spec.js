@@ -256,7 +256,7 @@ describe('Object route adversarial entry points', () => {
 		expect(anonymous.status).toBe(200);
 	});
 
-	it('caps batch signing at 200 keys and never signs non-object keys', async () => {
+	it('explicitly rejects oversize batches and marks non-object keys unavailable', async () => {
 		const user2Token = await seedAuth(2, 'user2@example.com', 'adv-session-2');
 		const keys = [];
 		for (let i = 0; i < 260; i++) keys.push(`attachments/adv-missing-${i}.txt`);
@@ -268,8 +268,13 @@ describe('Object route adversarial entry points', () => {
 			body: JSON.stringify({ keys })
 		});
 		const body = await response.json();
-		expect(body.code).toBe(200);
-		expect(Object.keys(body.data.urls || {})).toHaveLength(0);
+		expect(response.status).toBe(400);
+		expect(body.errorCode).toBe('too_many_object_keys');
+		const invalid = await SELF.fetch('http://example.com/api/oss-url/batch', {
+			method: 'POST', headers: { Authorization: user2Token, 'Content-Type': 'application/json' },
+			body: JSON.stringify({ keys: keys.slice(-2) })
+		});
+		expect((await invalid.json()).data).toEqual({ urls: {}, unavailable: keys.slice(-2) });
 	});
 });
 

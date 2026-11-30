@@ -595,7 +595,8 @@
               </div>
 
               <el-scrollbar class="htm-scrollbar" :class="(!msg.attList || msg.attList.length === 0) ? 'bottom-distance' : ''">
-                <ShadowHtml class="shadow-html" :official="msg.isOfficial === 1" :html="formatImage(displayedContent(msg))" :message-key="msg.emailId || msg.hash" :trusted-image-urls="trustedImageUrls" v-if="msg.content || translatedHtmlMap[msg.emailId]" />
+                <button v-if="failedImages(displayedContent(msg)).length" class="attachment-retry" type="button" @click="failedImages(displayedContent(msg)).forEach(retryAttachment)">{{ $t('attachmentUnavailable') }} · {{ $t('mailListLoadRetry') }}</button>
+                <ShadowHtml @attachment-error="recoverImage" class="shadow-html" :official="msg.isOfficial === 1" :html="formatImage(displayedContent(msg))" :message-key="msg.emailId || msg.hash" :trusted-image-urls="trustedImageUrls" v-if="msg.content || translatedHtmlMap[msg.emailId]" />
                 <pre v-else class="email-text" >{{ displayedText(msg) }}</pre>
               </el-scrollbar>
 
@@ -606,18 +607,22 @@
                 </div>
                 <div class="att-box">
                   <div class="att-item" v-for="att in msg.attList" :key="att.attId">
-                    <div class="att-icon" @click="showImage(att.key)">
+                    <div class="att-icon" @click="showImage(att)">
                       <Icon v-bind="getIconByName(att.filename)" />
                     </div>
-                    <div class="att-name" @click="showImage(att.key)">
+                    <div class="att-name" @click="showImage(att)">
                       {{ att.filename }}
                     </div>
                     <div class="att-size">{{ formatBytes(att.size) }}</div>
                     <div class="opt-icon att-icon">
-                      <Icon v-if="isImage(att.filename)" icon="hugeicons:view" width="22" height="22" @click="showImage(att.key)"/>
-                      <a :href="attachmentUrl(att)" download>
+                      <button v-if="isImage(att.filename)" type="button" class="att-preview" :aria-label="$t('preview') + ' ' + att.filename" :disabled="attachmentState(att) !== 'ready'" @click="showImage(att)">
+                        <Icon icon="hugeicons:view" width="22" height="22"/>
+                      </button>
+                      <span v-if="attachmentState(att) === 'loading'" role="status">{{ $t('loading') }}</span>
+                      <button v-if="attachmentState(att) === 'failed'" type="button" @click="retryAttachment(att)">{{ $t('attachmentUnavailable') }} · {{ $t('mailListLoadRetry') }}</button>
+                      <button v-else type="button" class="att-download" :disabled="attachmentState(att) === 'loading'" :aria-label="$t('downloadAttachment') + ' ' + att.filename" @click="downloadAttachment(att)">
                         <Icon icon="system-uicons:push-down" width="22" height="22"/>
-                      </a>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -854,7 +859,7 @@
         v-if="showPreview"
         :url-list="srcList"
         show-progress
-        @close="showPreview = false"
+        @close="closePreview"
     />
   </div>
 </template>
@@ -883,7 +888,7 @@ import {useUserStore} from "@/store/user.js";
 import {formatDetailDate} from "@/utils/day.js";
 import {starAdd, starCancel} from "@/request/star.js";
 import {getExtName, formatBytes} from "@/utils/file-utils.js";
-import {useAttachmentUrls} from "@/utils/attachment-urls.js";
+import {useMailboxAttachments} from "@/utils/mailbox-attachments.js";
 import {getIconByName} from "@/utils/icon-utils.js";
 import {allEmailDelete} from "@/request/all-email.js";
 import {useUiStore} from "@/store/ui.js";
@@ -932,7 +937,7 @@ const threadMessages = computed(() => {
   return [email]
 })
 
-const { formatImage, attachmentUrl, trustedImageUrls } = useAttachmentUrls(() => threadMessages.value)
+const { formatImage, attachmentState, downloadAttachment, retryAttachment, failedImages, recoverImage, trustedImageUrls, readAttachment } = useMailboxAttachments(() => threadMessages.value, closePreview)
 
 const expandedMap = reactive({})
 function isMsgExpanded(emailId, index) {
@@ -1068,17 +1073,22 @@ function toMessage(message) {
   return  message ? JSON.parse(message).message : '';
 }
 
-function showImage(key) {
-  if (!isImage(key)) return;
-  const url = attachmentUrl(key)
-  if (!url) return
-  srcList.length = 0
-  srcList.push(url)
-  showPreview.value = true
+function closePreview() {
+  showPreview.value = false
+  for (const url of srcList.splice(0)) URL.revokeObjectURL(url)
+}
+
+function showImage(att) {
+  if (!isImage(att.filename)) return
+  return readAttachment(att, blob => {
+    closePreview()
+    srcList.push(URL.createObjectURL(blob))
+    showPreview.value = true
+  })
 }
 
 function isImage(filename) {
-  return ['png', 'jpg', 'jpeg', 'bmp', 'gif','jfif'].includes(getExtName(filename))
+  return ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'jfif', 'webp', 'avif'].includes(getExtName(filename))
 }
 
 function formateReceive(recipient) {
@@ -2551,7 +2561,11 @@ const handleReportNotSpam = (emailId) => {
           display: flex;
           gap: 8px;
           cursor: pointer;
-          a {
+          .att-download, .att-preview {
+            border: 0;
+            background: transparent;
+            padding: 4px;
+            cursor: pointer;
             color: var(--secondary-text-color);
             align-items: center;
             display: flex;

@@ -275,7 +275,7 @@ describe('Outbound send integration and replay', () => {
 			const attachmentReads = [];
 			const archiveReads = [];
 			observeMailStatements(c, sql => {
-				const table = /^select .*? from "(\w+)"/i.exec(sql)?.[1];
+				const table = /^select .*? from "(\w+)"/is.exec(sql)?.[1];
 				if (table === 'attachments') attachmentReads.push(sql);
 				if (table === 'email' && /"outbound_task_id" = \?/i.test(sql)) archiveReads.push(sql);
 			});
@@ -485,6 +485,24 @@ describe('Outbound send integration and replay', () => {
 		});
 	});
 
+	it('returns only the sender-owned delivered aliases on replay and status', async () => {
+		await fixture(async ({ c, params, userId, recipient, provider }) => {
+			const alias = `alias-${userId}@local.test`;
+			const aliasId = (await db.prepare('INSERT INTO account(email,user_id) VALUES(?,?) RETURNING account_id')
+				.bind(alias, userId).first()).account_id;
+			params.receiveEmail = [alias, recipient, `sender-${userId}@local.test`];
+			const expected = [params.accountId, aliasId].sort((a,b) => a-b);
+			for (let attempt = 0; attempt < 2; attempt++) {
+				const [sent] = await emailService.send(c, structuredClone(params), userId);
+				expect(sent.deliveredAccountIds.sort((a,b) => a-b)).toEqual(expected);
+			}
+			const status = await readSendStatus(c, userId, params.accountId, params.idempotencyKey);
+			expect(status.deliveredAccountIds.sort((a,b) => a-b)).toEqual(expected);
+			expect(await readSendStatus(c, userId, aliasId, params.idempotencyKey)).toEqual({ state: 'NOT_FOUND' });
+			expect(provider).not.toHaveBeenCalled();
+		});
+	});
+
 	it('resumes a partial local send under the same compose key and only publishes missing receipts', async () => {
 		await fixture(async ({ c, params, userId, recipientId, recipient, objects, provider, task, count }) => {
 			params.receiveEmail = [recipient, `sender-${userId}@local.test`];
@@ -496,6 +514,10 @@ describe('Outbound send integration and replay', () => {
 			expect(before?.email_id).toBeTruthy();
 			const result = await emailService.send(c, structuredClone(params), userId);
 			expect(result[0].status).toBe(emailConst.status.DELIVERED);
+			expect(result[0].deliveredAccountIds).toEqual([params.accountId]);
+			const status = await readSendStatus(c, userId, params.accountId, params.idempotencyKey);
+			expect(status.deliveredAccountIds).toEqual([params.accountId]);
+			expect(await readSendStatus(c, recipientId, params.accountId, params.idempotencyKey)).toEqual({ state: 'NOT_FOUND' });
 			expect(await count()).toBe(2);
 			expect(provider).not.toHaveBeenCalled();
 			const delivered = await db.prepare('SELECT recipient,email_id FROM mail_local_delivery WHERE task_id=?').bind((await task()).task_id).all();

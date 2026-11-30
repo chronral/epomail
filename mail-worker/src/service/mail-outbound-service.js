@@ -235,12 +235,21 @@ export async function readSendStatus(c, userId, accountId, idempotencyKey) {
 	if (!Number.isSafeInteger(accountId) || accountId <= 0 || typeof idempotencyKey !== 'string'
 		|| !/^[A-Za-z0-9_.:-]{8,128}$/.test(idempotencyKey)) throw error('Invalid send request identity', 'invalid_idempotency_key', 400);
 	const task = await getMailDb(c).prepare(`SELECT state,provider,email_id,${hasDelivery} AS delivered,
+		CASE WHEN provider='local' AND state='ACCEPTED' THEN (
+			SELECT json_group_array(DISTINCT e.account_id) FROM mail_local_delivery d
+			JOIN email e ON e.email_id=d.email_id AND e.user_id=mail_outbound_task.user_id
+			WHERE d.task_id=mail_outbound_task.task_id AND d.state='DELIVERED'
+		) END AS affected_accounts,
 		EXISTS(SELECT 1 FROM mail_local_delivery d WHERE d.task_id=mail_outbound_task.task_id AND d.state='BOUNCED') AS bounced
 		FROM mail_outbound_task WHERE user_id=? AND account_id=? AND idempotency_key=?`)
 		.bind(userId, accountId, idempotencyKey).first();
 	if (!task) return { state: 'NOT_FOUND' };
 	if (task.state === 'ACCEPTED') {
 		const status = { state: 'ACCEPTED', emailId: task.email_id };
+		if (task.affected_accounts) {
+			const ids = JSON.parse(task.affected_accounts);
+			if (ids.length) status.deliveredAccountIds = ids;
+		}
 		if (task.provider === 'local' && task.bounced) status.deliveryOutcome = task.delivered ? 'PARTIALLY_BOUNCED' : 'BOUNCED';
 		return status;
 	}

@@ -7,6 +7,8 @@ import { isSafePublicUrl, assertSafePublicUrl } from '../utils/url-utils';
 import safeLogger from '../utils/safe-logger.js';
 
 const S3_TIMEOUT_MS = 15000;
+const TRANSIENT_DELETE_CODES = new Set(['InternalError', 'ServiceUnavailable', 'SlowDown', 'RequestTimeout',
+	'Throttling', 'ThrottlingException', 'OperationAborted']);
 
 // One deadline covers SDK retries and streaming bodies, including GetObject.
 function sendWithTimeout(client, command) {
@@ -89,10 +91,17 @@ const s3Service = {
 		// Single-object DELETE does not need Content-MD5 and works on every
 		// S3-compatible provider. Reserve the batch API for real batches.
 		if (keys.length === 1) {
-			await sendWithTimeout(client, new DeleteObjectCommand({
-				Bucket: bucket,
-				Key: keys[0]
-			}));
+			try {
+				await sendWithTimeout(client, new DeleteObjectCommand({ Bucket: bucket, Key: keys[0] }));
+			} catch (cause) {
+				const status = cause?.$metadata?.httpStatusCode;
+				if (status >= 400 && status < 500 && ![408, 429].includes(status) && !TRANSIENT_DELETE_CODES.has(cause.name)) {
+					const error = new Error('S3 DeleteObject failed: ' + (cause.name || status), { cause });
+					error.permanentDeletionFailure = true;
+					throw error;
+				}
+				throw cause;
+			}
 			return;
 		}
 
@@ -117,14 +126,25 @@ const s3Service = {
 			{ step: "build", name: "inspectRequestMiddleware" }
 		);
 
-		await sendWithTimeout(client,
-			new DeleteObjectsCommand({
-				Bucket: bucket,
-				Delete: {
-					Objects: keys.map(key => ({ Key: key }))
-				}
-			})
-		);
+		const failures = [];
+		let pending = [...new Set(keys)];
+		for (let attempt = 0; pending.length; attempt++) {
+			const response = await sendWithTimeout(client, new DeleteObjectsCommand({
+				Bucket: bucket, Delete: { Objects: pending.map(Key => ({ Key })) }
+			}));
+			const retry = new Set();
+			for (const { Key, Code } of response.Errors || []) {
+				if (attempt < 2 && pending.includes(Key) && TRANSIENT_DELETE_CODES.has(Code)) retry.add(Key);
+				else failures.push({ key: Key, code: Code });
+			}
+			pending = [...retry];
+			if (pending.length) await new Promise(resolve => setTimeout(resolve, 100 * 2 ** attempt));
+		}
+		if (failures.length) {
+			const error = new Error('S3 DeleteObjects failed: ' + [...new Set(failures.map(item => item.code))].join(', '));
+			error.failedObjects = failures;
+			throw error;
+		}
 	},
 
 	/**
@@ -217,22 +237,23 @@ const s3Service = {
 		const forcePathStyle = config.forcePathStyle === 1 || config.forcePathStyle === true || config.forcePathStyle === '1';
 		const customDomain = (config.customDomain || config.cdnDomain || '').trim();
 
+		const steps = { write: 'skipped', read: 'skipped', delete: 'skipped', sign: 'skipped', cleanup: 'skipped' };
 		if (!bucket || !endpoint || !accessKeyId || !secretAccessKey) {
 			return {
-				ok: false,
+				ok: false, steps, configurationError: true,
 				message: '配置信息不完整，请提供 Bucket 名称、Endpoint 节点、Access Key 及 Secret Key。'
 			};
 		}
 
 		if (!isSafePublicUrl(endpoint)) {
 			return {
-				ok: false,
+				ok: false, steps, configurationError: true,
 				message: 'Endpoint 节点地址不合法或属于受限内网地址。'
 			};
 		}
 		if (!await assertSafePublicUrl(endpoint)) {
 			return {
-				ok: false,
+				ok: false, steps, configurationError: true,
 				message: 'Endpoint 域名解析到受限内网地址，请更换为公网可访问的存储节点。'
 			};
 		}
@@ -241,104 +262,48 @@ const s3Service = {
 		const provider = s3Signer.detectProvider(endpoint);
 		const probeKey = `epomail_probe_check_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.tmp`;
 
+		let client;
 		try {
-			const client = new S3Client({
-				region,
-				endpoint: domainUtils.toOssDomain(endpoint),
-				forcePathStyle,
-				requestHandler: { requestTimeout: S3_TIMEOUT_MS },
-				credentials: {
-					accessKeyId,
-					secretAccessKey
-				}
-			});
-
-			// 1. Test PUT Object
-			const testData = JSON.stringify({
-				system: 'EpoMail',
-				probe: true,
-				createdAt: new Date().toISOString(),
-				provider
-			});
-
-			await sendWithTimeout(client, new PutObjectCommand({
-				Bucket: bucket,
-				Key: probeKey,
-				Body: testData,
-				ContentType: 'application/json'
-			}));
-
-			// 2. Test GET Object
-			const getRes = await sendWithTimeout(client, new GetObjectCommand({
-				Bucket: bucket,
-				Key: probeKey
-			}));
-
-			if (!getRes.Body) {
-				throw new Error('未能从存储桶读取测试探针对象。');
-			}
-
-			// 3. Test DELETE Object
-			try {
-				await sendWithTimeout(client, new DeleteObjectCommand({
-					Bucket: bucket,
-					Key: probeKey
-				}));
-			} catch (delErr) {
-				safeLogger.warn('s3_probe_cleanup_warning', { error: delErr });
-			}
-
-			const latencyMs = Date.now() - startTime;
-
-			// 4. Test Presigned URL generation
-			let samplePresignedUrl = null;
-			try {
-				samplePresignedUrl = await s3Signer.getPresignedUrl({
-					bucket,
-					endpoint,
-					region,
-					accessKeyId,
-					secretAccessKey,
-					key: 'sample-attachment.pdf',
-					forcePathStyle,
-					expiresIn: 3600,
-					customDomain
-				});
-			} catch (urlErr) {
-				safeLogger.warn('s3_presigned_url_test_warning', { error: urlErr });
-			}
-
-			return {
-				ok: true,
-				latencyMs,
-				provider,
-				bucket,
-				endpoint,
-				customDomain: customDomain || null,
-				sampleDownloadUrl: samplePresignedUrl,
-				message: `已成功连通 ${provider} 存储桶 [${bucket}]！读写与删除权限全部正常验证通过（耗时: ${latencyMs}ms）。`
-			};
+			client = await this.client(null, { ...config, bucket, endpoint, region, accessKeyId, secretAccessKey, forcePathStyle });
 		} catch (error) {
-			const latencyMs = Date.now() - startTime;
-			const errMsg = error.message || error.toString();
-
-			let friendlyError = errMsg;
-			if (errMsg.includes('NoSuchBucket') || errMsg.includes('404')) {
-				friendlyError = `存储桶 [${bucket}] 不存在，请检查存储桶名称是否拼写正确。`;
-			} else if (errMsg.includes('InvalidAccessKeyId') || errMsg.includes('SignatureDoesNotMatch') || errMsg.includes('403') || errMsg.includes('Forbidden')) {
-				friendlyError = `凭据验证失败 (403 Forbidden)，请检查 Access Key ID (Key ID) 与 Secret Key (Application Key) 是否正确并具备读写权限。`;
-			} else if (errMsg.includes('ENOTFOUND') || errMsg.includes('fetch failed') || errMsg.includes('Failed to fetch')) {
-				friendlyError = `无法解析或连接到 Endpoint [${endpoint}]，请检查网络节点域名是否正确。`;
-			}
-
-			return {
-				ok: false,
-				latencyMs,
-				provider,
-				error: errMsg,
-				message: `连接失败: ${friendlyError}`
-			};
+			safeLogger.warn('s3_probe_client_failed', { error });
+			return { ok: false, steps, configurationError: true, provider, message: 'S3 client initialization failed' };
 		}
+		const object = { Bucket: bucket, Key: probeKey };
+		const payload = JSON.stringify({ probe: probeKey });
+		async function check(step, operation) {
+			try {
+				await operation();
+				steps[step] = 'passed';
+			} catch (error) {
+				steps[step] = 'failed';
+				safeLogger.warn('s3_probe_step_failed', { step, error });
+			}
+		}
+		let sampleDownloadUrl = null;
+		try {
+			await check('write', () => sendWithTimeout(client, new PutObjectCommand({ ...object, Body: payload })));
+			if (steps.write === 'passed') {
+				await check('read', async () => {
+					const response = await sendWithTimeout(client, new GetObjectCommand(object));
+					if (await response.Body?.transformToString() !== payload) throw new Error('Probe content mismatch');
+				});
+				await check('delete', () => sendWithTimeout(client, new DeleteObjectCommand(object)));
+			}
+			await check('sign', async () => {
+				sampleDownloadUrl = await s3Signer.getPresignedUrl({ bucket, endpoint, region, accessKeyId, secretAccessKey,
+					key: probeKey, forcePathStyle, expiresIn: 300, customDomain: '' });
+				if (!sampleDownloadUrl) throw new Error('Probe signing failed');
+			});
+		} finally {
+			// A timed-out PUT may already have reached the bucket.
+			if (steps.delete === 'passed') steps.cleanup = 'passed';
+			else await check('cleanup', () => sendWithTimeout(client, new DeleteObjectCommand(object)));
+			client.destroy?.();
+		}
+		const ok = Object.values(steps).every(state => state === 'passed');
+		return { ok, steps, provider, bucket, endpoint, customDomain: customDomain || null, latencyMs: Date.now() - startTime,
+			sampleDownloadUrl, message: Object.entries(steps).map(([step, state]) => step + '=' + state).join(', ') };
 	}
 };
 

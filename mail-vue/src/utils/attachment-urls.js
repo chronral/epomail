@@ -1,9 +1,9 @@
-import { computed, reactive, watch } from 'vue';
+import { computed, onScopeDispose, reactive, watch } from 'vue';
 import { signObjectUrls } from '@/request/object.js';
 
 const TRANSPARENT_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
-const PLACEHOLDER_PATTERN = /{{domain}}(attachments\/[A-Za-z0-9._-]+)/g;
-const DIRECT_PATTERN = /(["'(=\s])\/?(attachments\/[A-Za-z0-9._-]+)/g;
+const PLACEHOLDER_PATTERN = /{{domain}}(attachments\/[A-Za-z0-9._/-]+)/g;
+const DIRECT_PATTERN = /(["'(=\s])\/?(attachments\/[A-Za-z0-9._/-]+)/g;
 
 function collectAttachmentKeys(messages) {
 	const keys = new Set();
@@ -27,48 +27,189 @@ function collectAttachmentKeys(messages) {
  * current mailbox view, including installations with a public r2Domain.
  * Legacy placeholders still work, but private keys never become public URLs.
  */
-export function useAttachmentUrls(getMessages) {
-	const urlMap = reactive({});
-	const pending = new Set();
+export function useAttachmentUrls(getMessages, getScope, onReset) {
+	const entries = reactive(new Map());
+	const keys = computed(() => collectAttachmentKeys(getMessages()));
+	const keySet = computed(() => new Set(keys.value));
+	const reads = reactive(new Map());
+	let scope;
+	let controller;
+	let queue = new Map();
+	let workers = 0;
+	let disposed = false;
+	const pending = new Map();
+	const recoveredImages = new Set();
+	const failedReads = new Map();
 
-	const attachmentKeys = computed(() => collectAttachmentKeys(getMessages()));
+	function reset() {
+		controller?.abort();
+		onReset?.();
+		for (const finish of pending.values()) finish();
+		pending.clear();
+		queue = new Map();
+		entries.clear();
+		reads.clear();
+		recoveredImages.clear();
+		failedReads.clear();
+		workers = 0;
+		controller = new AbortController();
+		scope = getScope();
+	}
 
-	async function ensureSignedUrls(keys) {
-		const missing = keys.filter(key => !urlMap[key] && !pending.has(key));
-		if (missing.length === 0) return;
+	function current(signal) {
+		return !disposed && !signal.aborted && scope && scope === getScope();
+	}
 
-		missing.forEach(key => pending.add(key));
+	async function drain(signal) {
+		if (!current(signal) || workers >= 2) return;
+		workers++;
 		try {
-			const response = await signObjectUrls(missing);
-			const urls = response?.urls || {};
-			Object.assign(urlMap, urls);
-		} catch (_) {
-			// A failed batch keeps private links empty and images transparent;
-			// the next mailbox update can retry without exposing a bare key.
+			while (current(signal) && queue.size) {
+				const batch = [];
+				for (const key of queue.keys()) {
+					queue.delete(key);
+					batch.push(key);
+					if (batch.length === 200) break;
+				}
+				if (queue.size && workers < 2) queueMicrotask(() => drain(signal));
+				let urls = {};
+				try {
+					const response = await signObjectUrls(batch, signal);
+					urls = response?.urls || {};
+				} catch { /* Each unavailable item remains retryable. */ }
+				if (!current(signal)) return;
+				for (const key of batch) {
+					const url = urls[key];
+					const expires = url && Number(new URLSearchParams(url.split('?')[1]).get('exp')) * 1000;
+					if (expires > Date.now() && url.startsWith('/oss/' + key + '?')) {
+						entries.set(key, { state: 'ready', url, expires });
+					} else {
+						entries.set(key, { state: 'failed' });
+					}
+					pending.get(key)?.();
+					pending.delete(key);
+				}
+			}
 		} finally {
-			missing.forEach(key => pending.delete(key));
+			if (signal === controller.signal) workers--;
 		}
 	}
 
-	watch(attachmentKeys, keys => {
-		ensureSignedUrls(keys);
-	}, { immediate: true });
-
-	function attachmentUrl(keyOrAttachment) {
-		const key = typeof keyOrAttachment === 'string' ? keyOrAttachment : keyOrAttachment?.key;
-		if (!key) return '';
-		return urlMap[key] || '';
+	function request(key, force = false) {
+		if (!current(controller.signal) || !keySet.value.has(key)) return;
+		if (queue.has(key) || pending.has(key)) return entries.get(key)?.promise;
+		const entry = entries.get(key);
+		if (!force && entry?.expires > Date.now() + 30_000) return;
+		let finish;
+		const promise = new Promise(resolve => { finish = resolve; });
+		pending.set(key, finish);
+		queue.set(key, true);
+		entries.set(key, { state: 'loading', promise });
+		const signal = controller.signal;
+		if (queue.size === 1) queueMicrotask(() => drain(signal));
+		return promise;
 	}
 
+	watch(getScope, reset, { immediate: true, flush: 'sync' });
+	function refresh() {
+		if (scope !== getScope()) reset();
+		for (const key of failedReads.keys()) {
+			if (!keySet.value.has(key)) failedReads.delete(key);
+		}
+		for (const key of keys.value) void request(key);
+	}
+	watch([keys, getScope], refresh, { immediate: true });
+	onScopeDispose(() => { disposed = true; reset(); });
+
+	const keyOf = item => typeof item === 'string' ? item : item?.key;
+	function attachmentUrl(item) {
+		const entry = entries.get(keyOf(item));
+		return current(controller.signal) && entry?.expires > Date.now() ? entry.url : '';
+	}
+	function attachmentState(item) {
+		const key = keyOf(item);
+		return reads.has(key) ? 'loading' : entries.get(key)?.state || 'loading';
+	}
+
+	// Both preview and download consume this checked response. A failed signed
+	// GET is retried once, with fresh authorization from the signing endpoint.
+	async function readAttachment(item, consume) {
+		const key = keyOf(item);
+		const signal = controller.signal;
+		if (!current(signal) || !keySet.value.has(key)) return;
+		reads.set(key, (reads.get(key) || 0) + 1);
+		try {
+			for (let attempt = 0; attempt < 2 && current(signal); attempt++) {
+				await request(key, attempt > 0);
+				if (!current(signal) || !keySet.value.has(key)) return;
+				const url = attachmentUrl(key);
+				if (!url) {
+					failedReads.set(key, consume);
+					return;
+				}
+				let blob;
+				try {
+					const response = await fetch(url, { signal, credentials: 'same-origin' });
+					if (attempt === 0 && [403, 404].includes(response.status)) continue;
+					if (!response.ok) throw new Error('Object unavailable');
+					blob = await response.blob();
+				} catch {
+					if (current(signal) && keySet.value.has(key) && entries.get(key)?.url === url) {
+						entries.set(key, { state: 'failed' });
+						failedReads.set(key, consume);
+					}
+					return;
+				}
+				if (current(signal) && keySet.value.has(key)) {
+					failedReads.delete(key);
+					return consume(blob);
+				}
+				return;
+			}
+		} finally {
+			if (current(signal)) {
+				const count = reads.get(key) - 1;
+				if (count) reads.set(key, count);
+				else reads.delete(key);
+			}
+		}
+	}
+
+	function downloadAttachment(item) {
+		return readAttachment(item, blob => {
+			const link = document.createElement('a');
+			link.href = URL.createObjectURL(blob);
+			link.download = item.filename;
+			link.click();
+			setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+		});
+	}
+
+	function recoverImage(src) {
+		const key = keys.value.find(key => entries.get(key)?.url === src);
+		if (!key) return;
+		if (recoveredImages.has(key)) entries.set(key, { state: 'failed' });
+		else {
+			recoveredImages.add(key);
+			void request(key, true);
+		}
+	}
+	function retryAttachment(item) {
+		const key = keyOf(item);
+		recoveredImages.delete(key);
+		const retryRead = failedReads.get(key);
+		return retryRead ? readAttachment(key, retryRead) : request(key, true);
+	}
 	function formatImage(content) {
-		content = content || '';
-		return content
-			.replace(PLACEHOLDER_PATTERN, (match, key) => urlMap[key] || TRANSPARENT_PIXEL)
-			.replace(DIRECT_PATTERN, (match, prefix, key) => prefix + (urlMap[key] || TRANSPARENT_PIXEL))
+		return (content || '')
+			.replace(PLACEHOLDER_PATTERN, (_, key) => attachmentUrl(key) || TRANSPARENT_PIXEL)
+			.replace(DIRECT_PATTERN, (_, prefix, key) => prefix + (attachmentUrl(key) || TRANSPARENT_PIXEL))
 			.replace(/{{domain}}/g, '/');
 	}
-
-	// Only the authenticated signing endpoint can establish ownership.
-	const trustedImageUrls = computed(() => attachmentKeys.value.map(key => attachmentUrl(key)).filter(Boolean));
-	return { formatImage, attachmentUrl, trustedImageUrls };
+	const trustedImageUrls = computed(() => keys.value.map(attachmentUrl).filter(Boolean));
+	function failedImages(content) {
+		return collectAttachmentKeys([{content}]).filter(key => attachmentState(key) === 'failed');
+	}
+	return { formatImage, attachmentUrl, attachmentState, trustedImageUrls, retryAttachment, downloadAttachment,
+		readAttachment, recoverImage, failedImages };
 }

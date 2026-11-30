@@ -22,10 +22,13 @@ before(async () => {
           export const calls = [];
           export let reject = false;
           export const setReject = value => { reject = value; };
+          export let beforeSign = null;
+          export const intercept = fn => { beforeSign = fn; };
           export async function signObjectUrls(keys) {
             calls.push([...keys]);
+            if (beforeSign) await beforeSign(keys);
             if (reject) throw new Error('Signing unavailable');
-            return {urls: Object.fromEntries(keys.filter(key => !key.includes('foreign')).map(key => [key, '/oss/' + key + '?v=2&uid=7&exp=123&sig=test']))};
+            return {urls: Object.fromEntries(keys.filter(key => !key.includes('foreign')).map(key => [key, '/oss/' + key + '?v=2&uid=7&exp=' + (Math.floor(Date.now()/1000) + 3600) + '&sig=test']))};
           }
         `;
       }
@@ -45,7 +48,7 @@ for (const failure of [false, true]) {
     const scope = vue.effectScope();
     const html = '<img src="{{domain}}attachments/owned.png"><img src="/attachments/foreign.png">';
     try {
-      const urls = scope.run(() => useAttachmentUrls(() => [{ content: html, attList: [{ key: 'attachments/file.txt' }] }]));
+      const urls = scope.run(() => useAttachmentUrls(() => [{ content: html, attList: [{ key: 'attachments/file.txt' }] }], () => 'user/1'));
       assert.equal(urls.attachmentUrl('attachments/file.txt'), '');
       assert.doesNotMatch(urls.formatImage(html), /public\.example|src="\/?attachments\//);
       await flush();
@@ -64,3 +67,113 @@ for (const failure of [false, true]) {
     } finally { scope.stop(); fixture.setReject(false); }
   });
 }
+
+function mailbox(count) {
+  const scope = vue.effectScope();
+  const identity = vue.ref('user1/alias1');
+  const keys = Array.from({length: count}, (_, i) => 'attachments/file-' + String(i).padStart(4, '0'));
+  const messages = vue.ref([{attList: [...keys, ...keys].map(key => ({key}))}]);
+  const urls = scope.run(() => useAttachmentUrls(() => messages.value, () => identity.value));
+  return {scope, identity, keys, messages, urls};
+}
+
+for (const count of [0, 1, 199, 200, 201, 401]) {
+  test('signs every unique item with bounded concurrency: ' + count, async () => {
+    fixture.calls.length = 0;
+    let concurrent = 0, peak = 0;
+    fixture.intercept(async () => { peak = Math.max(peak, ++concurrent); await flush(); concurrent--; });
+    const {scope, keys, urls} = mailbox(count);
+    try {
+      for (let i = 0; i < 6; i++) await flush();
+      assert.deepEqual(fixture.calls.flat(), keys);
+      assert.ok(peak <= 2);
+      assert.ok(fixture.calls.every(batch => batch.length <= 200));
+      assert.equal(urls.trustedImageUrls.value.length, count);
+    } finally { scope.stop(); fixture.intercept(null); }
+  });
+}
+
+test('one failed batch leaves successful batches usable and can be retried', async () => {
+  fixture.intercept(async keys => { if (keys.includes('attachments/file-0200')) throw Error(); });
+  const {scope, keys, urls} = mailbox(401);
+  try {
+    await flush();
+    assert.equal(urls.trustedImageUrls.value.length, 201);
+    assert.equal(urls.attachmentState(keys[250]), 'failed');
+    fixture.intercept(null);
+    await urls.retryAttachment(keys[250]);
+    assert.equal(urls.attachmentState(keys[250]), 'ready');
+  } finally { scope.stop(); fixture.intercept(null); }
+});
+
+test('expiry, same keys, preview and download reads, and bounded unavailable recovery', async t => {
+  const now = Date.now();
+  let clock = now;
+  t.mock.method(Date, 'now', () => clock);
+  fixture.calls.length = 0;
+  const {scope, keys: [key], urls, messages} = mailbox(1);
+  try {
+    await flush();
+    const initial = urls.attachmentUrl(key);
+    clock += 3601000;
+    messages.value = [...messages.value];
+    await flush();
+    assert.notEqual(urls.attachmentUrl(key), initial);
+    assert.equal(fixture.calls.length, 2);
+    let statuses = [404,200];
+    t.mock.method(globalThis, 'fetch', async url => {
+      assert.ok(Number(new URL(url, 'https://example.test').searchParams.get('exp')) > clock / 1000);
+      return new Response('file contents', {status: statuses.shift()});
+    });
+    clock += 3601000;
+    let opened;
+    await urls.readAttachment(key, blob => { opened = blob; });
+    assert.equal(await opened.text(), 'file contents');
+    assert.equal(fixture.calls.length, 4);
+    clock += 3601000;
+    statuses = [200];
+    let downloaded;
+    t.mock.method(URL,'createObjectURL', blob => { downloaded = blob; return 'blob:test'; });
+    t.mock.method(globalThis,'setTimeout', () => 0);
+    const link = {click() {}};
+    globalThis.document = {createElement: () => link};
+    await urls.downloadAttachment({key,filename:'fixture.txt'});
+    assert.equal(link.download,'fixture.txt');
+    assert.equal(await downloaded.text(),'file contents');
+    statuses = [403,404];
+    let retried = null;
+    await urls.readAttachment(key, blob => { retried = blob; });
+    assert.equal(retried, null);
+    assert.equal(urls.attachmentState(key), 'failed');
+    statuses = [200];
+    await urls.retryAttachment(key);
+    assert.equal(await retried.text(), 'file contents');
+    urls.recoverImage(urls.attachmentUrl(key)); await flush();
+    urls.recoverImage(urls.attachmentUrl(key));
+    assert.equal(urls.attachmentState(key), 'failed');
+  } finally { delete globalThis.document; scope.stop(); }
+});
+
+test('old signing and object reads cannot publish after alias change, logout or disposal', async t => {
+  let release;
+  fixture.intercept(() => new Promise(resolve => { release = resolve; }));
+  const {scope, identity, keys:[key], urls} = mailbox(1);
+  try {
+    await flush();
+    const old = release;
+    identity.value = 'other/alias2';
+    await flush();
+    old(); await flush();
+    assert.equal(urls.attachmentUrl(key), '');
+    release(); await flush();
+    t.mock.method(globalThis, 'fetch', () => new Promise(resolve => { release = () => resolve(new Response('old')); }));
+    const read = urls.readAttachment(key, () => assert.fail('cross-session read'));
+    await flush();
+    identity.value = null;
+    release(); await read;
+    identity.value = 'new/alias3'; await flush();
+    scope.stop();
+    release(); await flush();
+    assert.equal(urls.trustedImageUrls.value.length, 0);
+  } finally { scope.stop(); fixture.intercept(null); }
+});
