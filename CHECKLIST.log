@@ -10,7 +10,7 @@
     - [x] 本地构建核验：`temp_login_ui` 构建通过 (3.13s)，`mail-vue` 构建通过 (16.47s)，Worker production dry-run 通过。
     - [x] 自动化测试套件：`temp_login_ui` typecheck + 单测 36/36、`oauth-bind-login-ui-e2e.mjs` 17/17、`test-pbkdf2-cloud-compat.mjs` 43/43、Node 打包/栈/PBKDF2 33/33、Worker `test:unit` 10 文件 159/159 + 认证专项 74/74、`fullstack-smoke.mjs` 24/24、`fullstack-browser-e2e.mjs` 37/37 全绿；i18n 四门禁与 secret scan 零异常。
     - [x] 浏览器与生产全真栈实测：`/api/version` HTTP 200 匹配 `45e75d6` 与 `4e0cdcc2`；缺失旧分包 `/login/assets/index-DX-nxn_D.js` 返回 HTTP 404 `text/plain`；`user_id=10000` 线上实测完整 210k 派生耗时 `cpuMs=141` 返回 `application/json` 且清空探测计数；同构 `user_lv1` 临时 `210k` 账号实测 API 登录（HTTP 200 JSON，`cpuMs=179`）与真实 Chromium `/login/ -> /mail/u/0/#inbox` 登录（HTTP 200 JSON，`cpuMs=258`）均自动迁移至 `pbkdf2:100000`，Console error = 0、CSP violation = 0、pageerror = 0。
-    - [x] 零假数据残留：临时验证用户 `998212` 经 `finally` 跨全表与 KV 物理删除，生产库精确保持 124 活跃用户 / 125 活跃邮箱，`user_id=10000` 密码、状态及失败计数（0）零改动。
+    - [x] 零假数据残留：临时验证用户 `998212` 经 `finally` 跨全表与 KV 物理删除，生产库精确保持 124 活跃用户 / 125 活跃邮箱；按用户请求刷新独立审计账号 `audit-prod-a-7d81e4d30b59@epomail.bond`（`user_id=10000`）临时密码（仅会话交付、未入库），实测该账号直连登录返回 HTTP 200 `application/json` 后立即注销自动化会话并重新置回 `pbkdf2:210000` 初始态供独立浏览器复测。
 
 ### 修复 210k PBKDF2 登录 CPU 超限 (503 HTML)、加固登录非 JSON 响应解析与放行 Cloudflare Insights CSP (2026-11-29)
 *   **关联提交 (Git Commit)**: 部署源码 `c16e3360f1df876c92aff446194673cc6c98b72e` (Short: `c16e336`)，分支 `fix/public-beta-audited-20261120`。
