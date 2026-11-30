@@ -1,10 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import s3 from '../src/service/s3-service.js';
 import signer from '../src/utils/s3-signer.js';
+import { fetchMock } from 'cloudflare:test';
 
 const config = { endpoint: 'https://93.184.216.34', region: 'us-east-1', bucket: 'test', accessKeyId: 'fixture', secretAccessKey: 'fixture' };
 
 describe('S3 per-object results', () => {
+	it('deserializes a real SDK DeleteObjects XML response inside workerd', async () => {
+		const endpoint = 'https://s3.us-east-1.amazonaws.com';
+		const xml = '<DeleteResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">' +
+			'<Deleted><Key>ok</Key></Deleted><Error><Key>denied</Key><Code>AccessDenied</Code></Error></DeleteResult>';
+		fetchMock.get(endpoint).intercept({ path: /^\/test\/?\?delete/, method: 'POST' })
+			.reply(200, xml, { headers: { 'content-type': 'application/xml' } });
+		await expect(s3.deleteObj(null, ['ok', 'denied'], { ...config, endpoint, forcePathStyle: true }))
+			.rejects.toMatchObject({ failedObjects: [{ key: 'denied', code: 'AccessDenied' }] });
+	});
+
 	it('retries transient keys only and surfaces permanent errors on a mixed HTTP 200', async () => {
 		const send = vi.fn().mockResolvedValueOnce({ Deleted: [{ Key: 'ok' }], Errors: [
 			{ Key: 'busy', Code: 'SlowDown' }, { Key: 'denied', Code: 'AccessDenied' }

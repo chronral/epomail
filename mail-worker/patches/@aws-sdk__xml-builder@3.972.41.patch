@@ -1,0 +1,11 @@
+diff --git a/dist-es/index.js b/dist-es/index.js
+index 07182e682216ff8852c975158b2dbf781683254c..cd07b7640e4a26337eb6b0188c97cbcbd51a972b 100644
+--- a/dist-es/index.js
++++ b/dist-es/index.js
+@@ -1,3 +1,5 @@
+ export { XmlNode } from "./XmlNode";
+ export { XmlText } from "./XmlText";
+-export { parseXML } from "./xml-parser";
++// Workers have no browser DOM. Use this SDK version's own DOM-free parser
++// without changing the global environment for other Worker requests.
++export { parseXML } from "../dist-cjs/index.js";

@@ -17,6 +17,9 @@ overrides:
   undici@>=7.0.0 <7.30.1: 7.30.1
 
 patchedDependencies:
+  '@aws-sdk/xml-builder@3.972.41':
+    hash: 3cabdb5af4aefc6f337e10b95beefd0254fe835d1cde8069808564ad949c5575
+    path: patches/@aws-sdk__xml-builder@3.972.41.patch
   deepmerge@4.3.1:
     hash: 32f828ea97e1db4f62a6b9035cfae843ee56b2bee3c1b28589f3b33eed3b014e
     path: patches/deepmerge@4.3.1.patch
@@ -1922,7 +1925,7 @@ snapshots:
   '@aws-sdk/core@3.978.5':
     dependencies:
       '@aws-sdk/types': 3.975.0
-      '@aws-sdk/xml-builder': 3.972.41
+      '@aws-sdk/xml-builder': 3.972.41(patch_hash=3cabdb5af4aefc6f337e10b95beefd0254fe835d1cde8069808564ad949c5575)
       '@aws/lambda-invoke-store': 0.3.0
       '@smithy/core': 3.36.2
       '@smithy/signature-v4': 5.7.4
@@ -2055,7 +2058,7 @@ snapshots:
       '@smithy/types': 4.19.0
       tslib: 2.8.1
 
-  '@aws-sdk/xml-builder@3.972.41':
+  '@aws-sdk/xml-builder@3.972.41(patch_hash=3cabdb5af4aefc6f337e10b95beefd0254fe835d1cde8069808564ad949c5575)':
     dependencies:
       '@smithy/types': 4.19.0
       tslib: 2.8.1
