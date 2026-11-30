@@ -1,0 +1,169 @@
+{
+  "application_sha": "d2991c8b56fbbe67a7c5815dde66c63c682cf4f1",
+  "date": "2026-11-30",
+  "working_directory": "epomail repository root",
+  "environment": "Node 24.14.0, pnpm 10.34.5, system Chromium, throwaway local D1/KV. S3 uses SDK fixtures. Live providers and hosted push CI not run.",
+  "checks": [
+    {
+      "check": "upstream",
+      "command": "git fetch shijianus fix/public-beta-audited-20261120",
+      "exit": 0,
+      "result": "远端开发分支 fetch",
+      "log_sha256": "04b9694385139d4b60782bcf269f9abbccf1a6b6fe74828689102c32ae065523"
+    },
+    {
+      "check": "precommit-build",
+      "command": "bash -c cd\\ mail-worker\\ \\&\\&\\ EPOMAIL_FREEZE_MANIFEST=1\\ pnpm\\ exec\\ wrangler\\ deploy\\ --env\\ production\\ --dry-run\\ --outdir\\ /tmp/epomail-nov30-rc/precommit-worker",
+      "exit": 0,
+      "result": "命名 production dry-run，包含登录与 Vue 生产构建",
+      "log_sha256": "aff007937e2bc4080d8277fd3144b8bc36ce9c6f6d2b816e49a4def7dd0ba2d5"
+    },
+    {
+      "check": "worker-candidate",
+      "command": "pnpm --dir mail-worker test",
+      "exit": 0,
+      "result": "69 files, 929 passed",
+      "log_sha256": "5074c17a3b434c7602bb13a5f83235b9448c2355710554ee0754c49341e6a1c5"
+    },
+    {
+      "check": "worker-targeted",
+      "command": "pnpm --dir mail-worker exec vitest run test/mail-lifecycle.spec.js test/email-send-integration.spec.js test/s3-diagnostics.spec.js test/object-ownership.spec.js",
+      "exit": 0,
+      "result": "4 files, 64 passed (subset of Worker suite)",
+      "log_sha256": "9478f283b9dc4aaebc44745cb5852c64b00e8d156880a88f4bd288314fc22082"
+    },
+    {
+      "check": "precommit-ui",
+      "command": "node --test tests/inbox-delivery.test.mjs tests/attachment-urls.test.mjs tests/attachment-http-errors.test.mjs tests/ui-localization.test.mjs tests/compose-draft-browser.mjs",
+      "exit": 0,
+      "result": "93 passed",
+      "log_sha256": "e0d0a95281657be4e5cd8844f15fc034755675138bcc8ea8ebc22f6f97befb62"
+    },
+    {
+      "check": "typecheck",
+      "command": "pnpm --dir temp_login_ui run typecheck",
+      "exit": 0,
+      "result": "登录 TypeScript",
+      "log_sha256": "5d5f118a0439a581d1d2b436f7475b3f02db48002e07e2230972ce3ee95aefca"
+    },
+    {
+      "check": "login",
+      "command": "pnpm --dir temp_login_ui test",
+      "exit": 0,
+      "result": "36 passed",
+      "log_sha256": "d1bcf5769824f331e329374d85df06b9c9575b1e7ede5ee2375688d451708691"
+    },
+    {
+      "check": "oauth-ui",
+      "command": "pnpm test:login:e2e",
+      "exit": 0,
+      "result": "17/17 Chromium scenarios",
+      "log_sha256": "c25acdaa88186dca82e2c83e60b68ed5bde82e9ff895f900996dabda08126be3"
+    },
+    {
+      "check": "precommit-smoke",
+      "command": "pnpm test:fullstack",
+      "exit": 0,
+      "result": "24/24 local full-stack checks",
+      "log_sha256": "1581e569e06fb3eaf697c21776fc27e6a9f1ef93622f6028f7d229a5eb5d6c83"
+    },
+    {
+      "check": "precommit-privacy",
+      "command": "node tests/privacy-fullstack.mjs",
+      "exit": 0,
+      "result": "11 local privacy checks",
+      "log_sha256": "5301ecd993f2cb1b432ffac22cb285d15d99429e478e2aca0e0a7acde6704b9b"
+    },
+    {
+      "check": "precommit-browser",
+      "command": "env EPOMAIL_SCREENSHOT_DIR=/tmp/epomail-nov30-rc/screens node tests/fullstack-browser-e2e.mjs",
+      "exit": 0,
+      "result": "45/45 Chromium checks, fixture cleanup complete",
+      "log_sha256": "e88d0d674e62dac800f70a58f65548a6bcb9289abbb5bfece80901e5a20163dd"
+    },
+    {
+      "check": "gates",
+      "command": "node --test tests/deploy-environment.test.mjs tests/verify-production-readiness.test.mjs tests/verify-staging-config.test.mjs tests/public-beta-gate.test.mjs tests/release-promotion.test.mjs tests/recovery-directory.test.mjs tests/candidate-package.test.mjs",
+      "exit": 0,
+      "result": "48 release, configuration, recovery and archive tests",
+      "log_sha256": "7c4dd4ab9c6d7bd3a2a9ddb3a628be76009445dbd55b2b941bfca1226c5cdcc0"
+    },
+    {
+      "check": "final-i18n-symmetry",
+      "command": "node scripts/i18n-symmetry.mjs",
+      "exit": 0,
+      "result": "六语键集对称",
+      "log_sha256": "a63f707a533fc3cd5fefc0a625e4c4a22ff8e4c6dd9034870152e0de4a218745"
+    },
+    {
+      "check": "final-i18n-audit",
+      "command": "node scripts/i18n-audit.mjs",
+      "exit": 0,
+      "result": "字面量引用检查",
+      "log_sha256": "3e06343c5e860424774826c424dcfa3ce45124ea9e2f9e6d406d20529c895388"
+    },
+    {
+      "check": "final-i18n-hardcoded",
+      "command": "node scripts/i18n-hardcoded.mjs",
+      "exit": 0,
+      "result": "0 suspicious lines",
+      "log_sha256": "af43f3ec66715db2b6e0f47c15981dc29bda06f5955019c32f02b5e5ec1112b9"
+    },
+    {
+      "check": "final-i18n-auth-locale",
+      "command": "node scripts/i18n-auth-locale.mjs",
+      "exit": 0,
+      "result": "六语各 161 个登录词条，11 个历史未引用键 WARN",
+      "log_sha256": "5f582a9b7325ea656744ed3bc2a2a1ca2b0c5f750c948f6200607d5d278ecdc1"
+    },
+    {
+      "check": "clean-preflight",
+      "command": "node scripts/verify-production-readiness.mjs",
+      "exit": 0,
+      "result": "production preflight, 9 passed",
+      "log_sha256": "b59186d7bbe3a579421a91521cbfb322ce341c8f198d951342cf21523d6167d1"
+    },
+    {
+      "check": "clean-staging",
+      "command": "node scripts/verify-staging-config.mjs --sandbox-outbound",
+      "exit": 0,
+      "result": "Staging 沙箱隔离配置",
+      "log_sha256": "7708b7aa299c7228c950ff8e79ed8a614e230adb68c72a4d71e47709d0e0002d"
+    },
+    {
+      "check": "precommit-code-scan",
+      "command": "node scripts/secret-scan.mjs",
+      "exit": 0,
+      "result": "工作树扫描",
+      "log_sha256": "ab159fed69c48fd75fd42de49aa59fea33bc19c5c42ca382e5d224fd3c18d484"
+    },
+    {
+      "check": "clean-history",
+      "command": "pnpm security:scan:history",
+      "exit": 0,
+      "result": "历史扫描（仓库基线）",
+      "log_sha256": "57805fa430d06c740bb76f9269c48f38cb20a37a1a4dd8b69073d158ff0dc6cd"
+    },
+    {
+      "check": "audit-mail-worker",
+      "command": "pnpm --dir mail-worker audit --registry=https://registry.npmjs.org --prod --audit-level=high",
+      "exit": 0,
+      "result": "no known vulnerabilities",
+      "log_sha256": "15950a68a7ed99c59779717acefdceb3f69cfd31bde67d2c954f2a3cea4d7955"
+    },
+    {
+      "check": "audit-mail-vue",
+      "command": "pnpm --dir mail-vue audit --registry=https://registry.npmjs.org --prod --audit-level=high",
+      "exit": 0,
+      "result": "no known vulnerabilities",
+      "log_sha256": "15950a68a7ed99c59779717acefdceb3f69cfd31bde67d2c954f2a3cea4d7955"
+    },
+    {
+      "check": "audit-temp_login_ui",
+      "command": "pnpm --dir temp_login_ui audit --registry=https://registry.npmjs.org --prod --audit-level=high",
+      "exit": 0,
+      "result": "no known vulnerabilities",
+      "log_sha256": "15950a68a7ed99c59779717acefdceb3f69cfd31bde67d2c954f2a3cea4d7955"
+    }
+  ]
+}

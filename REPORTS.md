@@ -1,3 +1,8 @@
+### 受控 Staging 候选修复复核 (2026-11-30)
+
+* **关联修复提交** `d2991c8b56fbbe67a7c5815dde66c63c682cf4f1`（`d2991c8`）。
+* **范围与结果** 私有附件过期和分批签名、回执驱动的多邮箱刷新、S3 部分失败和连接清理、命名环境与调度文档。原 UI 修复和截图已核实。记录区分了 SDK fixture、本地全栈、实际 Chromium 和待办的云端验收。[专项报告、命令和截图](doc/STAGING-CANDIDATE-2026-11-30.md)
+
 ### Development branch audit and UI repairs (2026-11-30)
 
 Audited upstream `4fff19c28674622d1d355b66bb19db9eedb51a6c`. Local UI repairs and the release-runbook correction are in `1bafd24301d8d803b9a005fca62ab64e8ecaa650`. The report includes desktop and mobile Chromium walkthroughs, open attachment and delivery-status defects, local load measurements, and staging acceptance criteria. [Audit and repair plan](doc/MAIL-AUDIT-2026-11-30.md)

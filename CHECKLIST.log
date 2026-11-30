@@ -1,3 +1,11 @@
+### 受控 Staging 候选修复 (2026-11-30)
+
+* **修复提交** `d2991c8b56fbbe67a7c5815dde66c63c682cf4f1`（`d2991c8`），基于已核实的两份本地提交和远端开发分支。
+* **环境** 本地隔离 Worker / D1 / KV、Chromium；S3 使用 SDK fixture。
+* [x] 私有附件续签、批次上限、失败重试和会话隔离；真实本地投递后的 Main 与侧栏刷新；S3 逐项错误、持久队列与五步探针；六语以及发布与回滚手册。
+* [x] Worker 929/929；前端等组合回归 93/93；构建与命名 production dry-run、Staging 配置；全栈 24/24、隐私 11 项、浏览器 45/45。
+* [ ] 远端同 SHA 三项 push CI、CI 制品的真实 Staging 验收和独立签署。详见 [验收记录](doc/STAGING-CANDIDATE-2026-11-30.md)。
+
 ### Mailbox keyboard access, responsive layout and candidate runbook (2026-11-30)
 * Application commit `1bafd24301d8d803b9a005fca62ab64e8ecaa650` (`1bafd24`).
 * Isolated local Worker with D1 and KV. Verified the login modal, search Tab behavior, mobile drawer, reading-pane resize, keyboard opening of message subjects, and accessible compose controls.
