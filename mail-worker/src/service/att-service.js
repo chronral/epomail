@@ -565,7 +565,7 @@ const attService = {
 			const claim = await mailDb.prepare(`UPDATE object_deletion_queue
 				SET lease_token=?, next_retry_at=datetime('now','+5 minutes')
 				WHERE id=? AND status='pending' AND (next_retry_at <= CURRENT_TIMESTAMP
-					OR (?=1 AND lease_token IS NULL AND attempts=0))
+					OR (?=1 AND lease_token IS NULL))
 				RETURNING attempts, next_retry_at`).bind(token, row.id, immediate ? 1 : 0).first();
 			if (!claim) { skipped++; continue; }
 			const identity = [row.id, token, claim.next_retry_at];
