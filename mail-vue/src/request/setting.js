@@ -45,7 +45,7 @@ export function getGlobalEmailConfig() {
 }
 
 export function testS3Setting(params) {
-    return http.post('/setting/s3/test', params)
+    return http.post('/setting/s3/test', params, { timeout: 65 * 1000 })
 }
 
 export function getDbStatus() {

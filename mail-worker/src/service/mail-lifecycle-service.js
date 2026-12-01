@@ -164,6 +164,23 @@ function isSnapshotConflict(error) {
 	return false;
 }
 
+const REQUEUE_DELETION_ON_CONFLICT_SQL = `ON CONFLICT(object_key, user_id) DO UPDATE SET status = 'pending', attempts = 0,
+	last_error = NULL,
+	lease_token = CASE
+		WHEN object_deletion_queue.status = 'pending'
+			AND object_deletion_queue.lease_token IS NOT NULL
+			AND object_deletion_queue.next_retry_at > CURRENT_TIMESTAMP
+		THEN 'requeued'
+		ELSE NULL
+	END,
+	next_retry_at = CASE
+		WHEN object_deletion_queue.status = 'pending'
+			AND object_deletion_queue.lease_token IS NOT NULL
+			AND object_deletion_queue.next_retry_at > CURRENT_TIMESTAMP
+		THEN object_deletion_queue.next_retry_at
+		ELSE CURRENT_TIMESTAMP
+	END`;
+
 async function deleteSnapshotBatch(c, rows, extra) {
 	const db = getMailDb(c);
 	const expected = rows.map(row => snapshot(row));
@@ -179,12 +196,12 @@ async function deleteSnapshotBatch(c, rows, extra) {
 		// Read CURRENT attachment metadata inside the same transaction. A
 		// preflight JS key list would miss attachments committed before the guard.
 		// The attachment owner, not the requesting mailbox owner, routes BYO
-		// deletion. Re-arm an old failed entry when the last new reference goes.
+		// deletion. Re-arm an old failed entry when the last new reference goes,
+		// without cutting an active storage drainer's lease deadline short.
 		db.prepare(`INSERT INTO object_deletion_queue (object_key, user_id, next_retry_at)
 			SELECT DISTINCT key, CASE WHEN user_id > 0 THEN user_id ELSE 0 END, CURRENT_TIMESTAMP
 			FROM attachments WHERE email_id IN (${selection})
-			ON CONFLICT(object_key, user_id) DO UPDATE SET status = 'pending', attempts = 0,
-				last_error = NULL, next_retry_at = CURRENT_TIMESTAMP`).bind(...ids),
+			${REQUEUE_DELETION_ON_CONFLICT_SQL}`).bind(...ids),
 		db.prepare(`DELETE FROM attachments WHERE email_id IN (${selection})`).bind(...ids),
 		db.prepare(`DELETE FROM star WHERE email_id IN (${selection})`).bind(...ids),
 		db.prepare(`DELETE FROM email WHERE email_id IN (${selection}) RETURNING ${RETURN_COLUMNS}`).bind(...ids),
@@ -329,8 +346,7 @@ export async function purgeOwnedMail(c, userId, accountId = null, { mailbox, ret
 				FROM attachments WHERE user_id=? AND (${attachmentScope})`).bind(uid, ...attachmentArgs),
 			db.prepare(`INSERT INTO object_deletion_queue(object_key, user_id, next_retry_at)
 				SELECT DISTINCT key, CASE WHEN user_id > 0 THEN user_id ELSE 0 END, CURRENT_TIMESTAMP FROM attachments WHERE ${attachmentScope}
-				ON CONFLICT(object_key, user_id) DO UPDATE SET status='pending', attempts=0,
-					last_error=NULL, next_retry_at=CURRENT_TIMESTAMP`).bind(...attachmentArgs),
+				${REQUEUE_DELETION_ON_CONFLICT_SQL}`).bind(...attachmentArgs),
 			db.prepare(`DELETE FROM attachments WHERE ${attachmentScope}`).bind(...attachmentArgs),
 			starDelete,
 			query(`DELETE FROM email WHERE ${scope}`),
