@@ -204,3 +204,67 @@ test('second tap after expiry renews and a mailbox switch revokes prepared bytes
     assert.deepEqual(revoked, [first, second]);
   } finally { scope.stop(); }
 });
+
+test('renews expired inline images without replacing messages array or mutating render state', async t => {
+  let clock = Date.now();
+  t.mock.method(Date, 'now', () => clock);
+  let scheduledCallback = null;
+  let scheduledDelay = null;
+  t.mock.method(globalThis, 'setTimeout', (fn, delay) => {
+    scheduledCallback = fn;
+    scheduledDelay = delay;
+    return { unref() {} };
+  });
+  t.mock.method(globalThis, 'clearTimeout', () => {});
+
+  fixture.calls.length = 0;
+  fixture.setReject(false);
+  const olderHtml = '<img src="{{domain}}attachments/older.png">';
+  const latestHtml = '<img src="{{domain}}attachments/latest.png">';
+  const sameMessages = [
+    { emailId: 1, content: olderHtml },
+    { emailId: 2, content: latestHtml }
+  ];
+  const scope = vue.effectScope();
+  try {
+    const urls = scope.run(() => useAttachmentUrls(() => sameMessages, () => 'user1/alias1'));
+    await flush();
+    assert.equal(fixture.calls.length, 1);
+    const firstOlderUrl = urls.attachmentUrl('attachments/older.png');
+    assert.match(firstOlderUrl, /^\/oss\/attachments\/older\.png\?.*sig=/);
+    assert.ok(scheduledDelay >= 3_569_000 && scheduledDelay <= 3_571_000);
+
+    // Advance past signing TTL without replacing sameMessages.
+    clock += 3_601_000;
+    const callsBeforeRender = fixture.calls.length;
+    const expiredRendered = urls.formatImage(olderHtml);
+    assert.equal(fixture.calls.length, callsBeforeRender, 'formatImage must not mutate state during render');
+    assert.match(expiredRendered, /data:image\/gif;base64,/);
+    assert.equal(urls.attachmentState('attachments/older.png'), 'loading');
+
+    // Expanding an older collapsed message triggers refreshAttachments() and re-signs in place.
+    urls.refreshAttachments();
+    await flush();
+    assert.equal(fixture.calls.length, 2);
+    const renewedOlderUrl = urls.attachmentUrl('attachments/older.png');
+    assert.notEqual(renewedOlderUrl, firstOlderUrl);
+    assert.match(urls.formatImage(olderHtml), /src="\/oss\/attachments\/older\.png\?.*sig=/);
+    assert.equal(urls.attachmentState('attachments/older.png'), 'ready');
+
+    // Scheduled lifecycle renewal timer also renews open messages and surfaces Retry on failure.
+    clock += 3_601_000;
+    fixture.setReject(true);
+    assert.equal(typeof scheduledCallback, 'function');
+    scheduledCallback();
+    await flush();
+    assert.deepEqual(urls.failedImages(olderHtml), ['attachments/older.png']);
+    fixture.setReject(false);
+    await urls.retryAttachment('attachments/older.png');
+    await flush();
+    assert.deepEqual(urls.failedImages(olderHtml), []);
+    assert.match(urls.formatImage(olderHtml), /src="\/oss\/attachments\/older\.png\?.*sig=/);
+  } finally {
+    scope.stop();
+    fixture.setReject(false);
+  }
+});

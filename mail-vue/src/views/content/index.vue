@@ -940,7 +940,7 @@ const threadMessages = computed(() => {
   return [email]
 })
 
-const { formatImage, attachmentState, downloadAttachment, preparedDownloads, followPreparedDownload, retryAttachment, failedImages, recoverImage, trustedImageUrls, readAttachment } = useMailboxAttachments(() => threadMessages.value, closePreview)
+const { formatImage, attachmentState, downloadAttachment, preparedDownloads, followPreparedDownload, retryAttachment, failedImages, recoverImage, trustedImageUrls, readAttachment, refreshAttachments } = useMailboxAttachments(() => threadMessages.value, closePreview)
 
 const expandedMap = reactive({})
 function isMsgExpanded(emailId, index) {
@@ -952,7 +952,9 @@ function isMsgExpanded(emailId, index) {
 }
 
 function toggleMsg(emailId, index) {
-  expandedMap[emailId] = !isMsgExpanded(emailId, index)
+  const nextExpanded = !isMsgExpanded(emailId, index)
+  expandedMap[emailId] = nextExpanded
+  if (nextExpanded) refreshAttachments()
 }
 
 const isAllExpanded = computed(() => {
@@ -964,6 +966,7 @@ function toggleExpandAll() {
   threadMessages.value.forEach(m => {
     expandedMap[m.emailId] = target
   })
+  if (target) refreshAttachments()
 }
 
 function openReplyMsg(msg) {

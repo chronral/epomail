@@ -37,17 +37,26 @@ export function useAttachmentUrls(getMessages, getScope, onReset) {
 	let queue = new Map();
 	let workers = 0;
 	let disposed = false;
+	let renewalTimer = null;
 	const pending = new Map();
 	const recoveredImages = new Set();
 	const failedReads = new Map();
 	const preparedDownloads = reactive(new Map());
 	const downloadUrls = new Set();
 
+	function clearRenewal() {
+		if (renewalTimer !== null) {
+			clearTimeout(renewalTimer);
+			renewalTimer = null;
+		}
+	}
+
 	function revokeDownload(url) {
 		if (downloadUrls.delete(url)) URL.revokeObjectURL(url);
 	}
 
 	function reset() {
+		clearRenewal();
 		controller?.abort();
 		onReset?.();
 		for (const finish of pending.values()) finish();
@@ -98,9 +107,31 @@ export function useAttachmentUrls(getMessages, getScope, onReset) {
 					pending.delete(key);
 				}
 			}
+			if (current(signal) && !queue.size && !pending.size) scheduleRenewal();
 		} finally {
 			if (signal === controller.signal) workers--;
 		}
+	}
+
+	function scheduleRenewal() {
+		clearRenewal();
+		if (!current(controller?.signal)) return;
+		let earliest = Infinity;
+		for (const key of keys.value) {
+			const entry = entries.get(key);
+			if (entry?.state === 'ready' && entry.expires < earliest) {
+				earliest = entry.expires;
+			}
+		}
+		if (!Number.isFinite(earliest)) return;
+		const delay = Math.max(0, earliest - Date.now() - 29_950);
+		renewalTimer = setTimeout(() => {
+			renewalTimer = null;
+			if (!current(controller?.signal)) return;
+			if (globalThis.document?.visibilityState === 'hidden') return;
+			refresh();
+		}, delay);
+		renewalTimer?.unref?.();
 	}
 
 	function request(key, force = false) {
@@ -133,9 +164,20 @@ export function useAttachmentUrls(getMessages, getScope, onReset) {
 		for (const key of keys.value) {
 			if (entries.get(key)?.state !== 'failed') void request(key);
 		}
+		if (!queue.size && !pending.size) scheduleRenewal();
 	}
+	function onVisibilityChange() {
+		if (globalThis.document?.visibilityState === 'visible' && current(controller?.signal)) {
+			refresh();
+		}
+	}
+	globalThis.document?.addEventListener?.('visibilitychange', onVisibilityChange);
 	watch([keys, getScope], refresh, { immediate: true });
-	onScopeDispose(() => { disposed = true; reset(); });
+	onScopeDispose(() => {
+		disposed = true;
+		globalThis.document?.removeEventListener?.('visibilitychange', onVisibilityChange);
+		reset();
+	});
 
 	const keyOf = item => typeof item === 'string' ? item : item?.key;
 	function attachmentUrl(item) {
@@ -144,7 +186,11 @@ export function useAttachmentUrls(getMessages, getScope, onReset) {
 	}
 	function attachmentState(item) {
 		const key = keyOf(item);
-		return reads.has(key) ? 'loading' : entries.get(key)?.state || 'loading';
+		if (reads.has(key)) return 'loading';
+		const entry = entries.get(key);
+		if (!entry) return 'loading';
+		if (entry.state === 'ready' && entry.expires <= Date.now()) return 'loading';
+		return entry.state;
 	}
 
 	// Both preview and download consume this checked response. A failed signed
@@ -255,5 +301,5 @@ export function useAttachmentUrls(getMessages, getScope, onReset) {
 		return collectAttachmentKeys([{content}]).filter(key => attachmentState(key) === 'failed');
 	}
 	return { formatImage, attachmentUrl, attachmentState, trustedImageUrls, retryAttachment, downloadAttachment,
-		readAttachment, recoverImage, failedImages, preparedDownloads, followPreparedDownload };
+		readAttachment, recoverImage, failedImages, preparedDownloads, followPreparedDownload, refreshAttachments: refresh };
 }
