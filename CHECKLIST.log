@@ -1,3 +1,17 @@
+### 受控 Staging 候选分支无损同步与 PR #5 评审收口 (`staging/rc-clean-20261201-v2`, 2026-12-01)
+*   **上线门禁警示**: **⚠️ 含待吊销历史凭据，禁止上线**（CI 同版 Gitleaks `v8.24.3` 全历史扫描命中既有历史基线 12 项，含 `a2217fd`/`9554b59` 历史第三方 Mailjet API 凭据对 `sha256:ed306a6a65652b9d` / `sha256:f7a38c85167092c2` 及 `2bbb582`/`2136d54` 历史环境密钥 `sha256:6177b460bbd55876`；按规范保留现状、未做豁免绕过，待负责人完成人工吊销轮换与 `credential-retirement` 签署）。
+*   **关联提交 (Git Commit)**:
+    - `351483ad039bd5cdcc67859463bae9f17463640b` (Short: `351483a`): 基于 `fda9b789e646cf6483ad5cb5ac9aed7c161238b6` 无损合入 `origin/master` (`24870add2909702d5dcf8036abf0d45ecbd0203d`)，零冲突、零代码回退。
+    - `0945f09d1353ac5ad0e2ba8d2c441b4c57769318` (Short: `0945f09`): `intDB` 播种 `setting` 前先执行幂等 `v2_7DB` 重命名旧列 `auto_refresh_time`，并在 `v3_22DB` 闭环 `object_deletion_queue.lease_token` 幂等补列。
+    - `beb7b59573fbb090099246307971bbf779311da9` (Short: `beb7b59`): 为无归属邮件（`user_id=0`）签发绑定管理员 `user_id` 与 `auth_version` 的可撤销能力令牌，继续拒绝历史无主链接。
+    - `1393ccaa7824137f95251d67095a0fdac1702054` (Short: `1393cca`): 新增打开会话定时续签、可见性恢复与折叠消息展开刷新，保持渲染阶段零状态写操作。
+    - `d2fe5ac23ec5bf92d7a52a32360db402121ac7f6` (Short: `d2fe5ac`): 回复与转发引用图片材质化补齐 `image/bmp` 支持并覆盖出站 CID 转换单测。
+    - `a7987e36163d11d1b51b852069ef60b40c2913e3` (Short: `a7987e3`): 永久删除与邮箱清理重入队时保留在途对象删除租约期限（`lease_token='requeued'`），并将前端 S3 探针超时对齐至 65s。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] 本地构建与冻结归档预检：`temp_login_ui`、`mail-vue` 生产构建与 `wrangler deploy --env production --dry-run`、Staging `--no-bundle --dry-run` 通过
+    - [x] 自动化测试套件：Worker 69 文件 937/937 通过，登录与前端/发布契约/六语门禁全绿，三子项 `pnpm audit --prod` 零漏洞
+    - [x] 浏览器与全真栈实测：本地全真栈 Smoke、隐私全真栈与 Playwright Chromium E2E 全绿，零假数据残留
+
 ### Worker S3 XML 与历史密钥门禁复核 (2026-12-01)
 
 * 关联提交 `b45d70a3fe8c313123544b37e37e6f83f5999845`。实际 AWS SDK 在本地 workerd 的混合 HTTP 200 XML 响应上报 DOMParser 缺失；锁定同版本 SDK 的无 DOM 解析器后，逐项错误被正确返回。7 项 S3 专项通过，真实供应商待验。
