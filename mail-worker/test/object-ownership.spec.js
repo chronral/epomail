@@ -56,7 +56,7 @@ async function seedAuth(userId, email, sessionToken) {
 async function cleanup() {
 	await env.db.prepare('DELETE FROM attachments').run();
 	await env.db.prepare('DELETE FROM user WHERE user_id IN (1, 2, 3)').run();
-	for (const key of ['auth-uid:1', 'auth-uid:2', 'auth-uid:3', 'attachments/owned-by-2.txt', 'attachments/owned-by-3.txt']) {
+	for (const key of ['auth-uid:1', 'auth-uid:2', 'auth-uid:3', 'attachments/owned-by-2.txt', 'attachments/owned-by-3.txt', 'attachments/unassigned-inbound.pdf']) {
 		await env.kv.delete(key);
 	}
 }
@@ -260,5 +260,85 @@ describe('Object ownership and capability signing', () => {
 			2
 		);
 		expect(own.imageDataList.some(item => item.key === 'attachments/owned-by-2.txt')).toBe(true);
+	});
+
+	it('allows administrators to download unassigned All Mail attachments while keeping legacy ownerless links rejected and revocable', async () => {
+		const key = 'attachments/unassigned-inbound.pdf';
+		await env.db.prepare('INSERT INTO attachments (user_id, email_id, account_id, key, filename, size, type) VALUES (0, 99, 0, ?, ?, 14, 0)')
+			.bind(key, 'unassigned-report.pdf').run();
+		await env.kv.put(key, 'unassigned-pdf');
+
+		const user2Token = await seedAuth(2, 'user2@example.com', 'session-user-2');
+		await env.db.prepare('INSERT OR REPLACE INTO user (user_id, email, type, is_del, status, auth_version) VALUES (1, ?, 1, 0, 0, 3)')
+			.bind('admin@example.com').run();
+		const adminToken = await jwtUtils.generateToken({ env }, { userId: 1, token: 'session-admin', authVersion: 3 }, 3600);
+		await env.kv.put('auth-uid:1', JSON.stringify({
+			user: { userId: 1, email: 'admin@example.com', isDel: 0, status: 0, authVersion: 3, type: 1 },
+			tokens: ['session-admin'],
+			refreshTime: new Date().toISOString()
+		}), { expirationTtl: 3600 });
+
+		// Non-administrators cannot sign unassigned attachments.
+		const deniedSingle = await SELF.fetch(`https://example.com/api/oss-url/${key}`, {
+			headers: { Authorization: user2Token }
+		});
+		expect(deniedSingle.status).toBe(404);
+		const deniedBatch = await SELF.fetch('https://example.com/api/oss-url/batch', {
+			method: 'POST',
+			headers: { Authorization: user2Token, 'Content-Type': 'application/json' },
+			body: JSON.stringify({ keys: [key] })
+		});
+		expect((await deniedBatch.json()).data.unavailable).toEqual([key]);
+
+		// Historical ownerless uid=0 capability without explicit administrator scope remains rejected.
+		const legacyOwnerless = new URL(await buildSignedObjectUrl({ env }, key), 'https://example.com');
+		expect((await SELF.fetch(`https://example.com/oss/${key}${legacyOwnerless.search}`)).status).toBe(404);
+
+		// Mixed uid>0 + aid query parameters are rejected.
+		const ownedWithExtraParams = new URL(await buildSignedObjectUrl({ env }, key, { userId: 2 }), 'https://example.com');
+		ownedWithExtraParams.searchParams.set('aid', '1');
+		ownedWithExtraParams.searchParams.set('av', '3');
+		expect((await SELF.fetch(`https://example.com/oss/${key}${ownedWithExtraParams.search}`)).status).toBe(404);
+
+		// Administrator batch + single signing issue working, revocable capabilities bound to auth_version=3.
+		const batchRes = await SELF.fetch('https://example.com/api/oss-url/batch', {
+			method: 'POST',
+			headers: { Authorization: adminToken, 'Content-Type': 'application/json' },
+			body: JSON.stringify({ keys: [key] })
+		});
+		const batchUrl = new URL((await batchRes.json()).data.urls[key], 'https://example.com');
+		expect(batchUrl.searchParams.get('uid')).toBe('0');
+		expect(batchUrl.searchParams.get('aid')).toBe('1');
+		expect(batchUrl.searchParams.get('av')).toBe('3');
+
+		const singleRes = await SELF.fetch(`https://example.com/api/oss-url/${key}`, {
+			headers: { Authorization: adminToken }
+		});
+		expect(singleRes.status).toBe(200);
+		const singleUrl = new URL((await singleRes.json()).data.url, 'https://example.com');
+		expect(singleUrl.searchParams.get('av')).toBe('3');
+
+		for (const candidate of [batchUrl, singleUrl]) {
+			const res = await SELF.fetch(`https://example.com${candidate.pathname}${candidate.search}`);
+			expect(res.status).toBe(200);
+			expect(res.headers.get('Content-Disposition')).toContain('unassigned-report.pdf');
+			expect(await res.text()).toBe('unassigned-pdf');
+		}
+
+		// Rotating admin auth_version, banning/deleting admin, or removing the unassigned row revokes access.
+		await env.db.prepare('UPDATE user SET auth_version = 4 WHERE user_id = 1').run();
+		expect((await SELF.fetch(`https://example.com${batchUrl.pathname}${batchUrl.search}`)).status).toBe(404);
+
+		await env.db.prepare('UPDATE user SET auth_version = 3, status = 1 WHERE user_id = 1').run();
+		expect((await SELF.fetch(`https://example.com${batchUrl.pathname}${batchUrl.search}`)).status).toBe(404);
+
+		await env.db.prepare('UPDATE user SET status = 0, is_del = 1 WHERE user_id = 1').run();
+		expect((await SELF.fetch(`https://example.com${batchUrl.pathname}${batchUrl.search}`)).status).toBe(404);
+
+		await env.db.prepare('UPDATE user SET is_del = 0 WHERE user_id = 1').run();
+		expect((await SELF.fetch(`https://example.com${batchUrl.pathname}${batchUrl.search}`)).status).toBe(200);
+
+		await env.db.prepare('DELETE FROM attachments WHERE key = ? AND user_id = 0').bind(key).run();
+		expect((await SELF.fetch(`https://example.com${batchUrl.pathname}${batchUrl.search}`)).status).toBe(404);
 	});
 });

@@ -30,7 +30,10 @@ async function importKey(c) {
 	);
 }
 
-function signedMessage(key, expiresAt, ownerUserId) {
+function signedMessage(key, expiresAt, ownerUserId, adminUserId = null, authVersion = 0) {
+	if (!ownerUserId && Number.isSafeInteger(adminUserId) && adminUserId > 0) {
+		return `epomail-object-v2-unassigned\n${key}\n${expiresAt}\n${adminUserId}\n${authVersion}`;
+	}
 	return `epomail-object-v2\n${key}\n${expiresAt}\n${ownerUserId || 0}`;
 }
 
@@ -42,21 +45,27 @@ function clampTtl(ttlSeconds) {
 
 /**
  * Short-lived capability signature for worker-hosted attachment URLs.
- * The signature binds the normalized object key, expiry and owning user id.
+ * The signature binds the normalized object key, expiry and owning user id
+ * (or, for unassigned All Mail rows, the authorizing administrator session).
  */
-export async function signObjectAccess(c, key, { ttlSeconds = DEFAULT_TTL_SECONDS, userId = null } = {}) {
+export async function signObjectAccess(c, key, { ttlSeconds = DEFAULT_TTL_SECONDS, userId = null, adminUserId = null, authVersion = 0 } = {}) {
 	const expiresAt = Math.floor(Date.now() / 1000) + clampTtl(ttlSeconds);
 	const ownerUserId = Number(userId) || 0;
+	const parsedAdminId = Number(adminUserId);
+	const normalizedAdminId = ownerUserId === 0 && Number.isSafeInteger(parsedAdminId) && parsedAdminId > 0 ? parsedAdminId : null;
+	const parsedAuthVersion = Number(authVersion);
+	const normalizedAuthVersion = Number.isSafeInteger(parsedAuthVersion) && parsedAuthVersion >= 0 ? parsedAuthVersion : 0;
 	const cryptoKey = await importKey(c);
 	const signature = await crypto.subtle.sign(
 		'HMAC',
 		cryptoKey,
-		encoder.encode(signedMessage(key, expiresAt, ownerUserId))
+		encoder.encode(signedMessage(key, expiresAt, ownerUserId, normalizedAdminId, normalizedAuthVersion))
 	);
 	return {
 		v: 2,
 		exp: expiresAt,
 		uid: ownerUserId,
+		...(normalizedAdminId ? { aid: normalizedAdminId, av: normalizedAuthVersion } : {}),
 		sig: base64UrlEncode(signature)
 	};
 }
@@ -67,6 +76,7 @@ export async function buildSignedObjectUrl(c, key, options = {}) {
 		v: String(token.v),
 		exp: String(token.exp),
 		uid: String(token.uid),
+		...(token.aid ? { aid: String(token.aid), av: String(token.av) } : {}),
 		sig: token.sig
 	});
 	return `/oss/${key}?${params.toString()}`;
@@ -88,9 +98,22 @@ export async function verifyObjectAccess(c, key, url) {
 		const sig = url?.searchParams?.get('sig') || '';
 		if (!Number.isSafeInteger(exp) || exp <= 0 || !sig) return null;
 		if (!Number.isSafeInteger(uid) || uid < 0) return null;
-		// Private objects always need an owner, even on installations with a
-		// public asset domain. Unowned historical capabilities must be renewed.
-		if (key.startsWith('attachments/') && uid === 0) return null;
+
+		let adminUserId = null;
+		let authVersion = 0;
+		if (key.startsWith('attachments/') && uid === 0) {
+			// Historical ownerless v2 links lack an explicit administrator scope and
+			// remain rejected; unassigned All Mail reads bind aid + authVersion.
+			const aidRaw = url?.searchParams?.get('aid');
+			const avRaw = url?.searchParams?.get('av');
+			if (!aidRaw || avRaw === null || avRaw === '') return null;
+			adminUserId = Number(aidRaw);
+			authVersion = Number(avRaw);
+			if (!Number.isSafeInteger(adminUserId) || adminUserId <= 0) return null;
+			if (!Number.isSafeInteger(authVersion) || authVersion < 0) return null;
+		} else if (url?.searchParams?.has('aid') || url?.searchParams?.has('av')) {
+			return null;
+		}
 
 		const now = Math.floor(Date.now() / 1000);
 		if (exp < now) return null;
@@ -103,9 +126,10 @@ export async function verifyObjectAccess(c, key, url) {
 			'HMAC',
 			cryptoKey,
 			base64UrlDecode(sig),
-			encoder.encode(signedMessage(key, exp, uid))
+			encoder.encode(signedMessage(key, exp, uid, adminUserId, authVersion))
 		);
-		return valid ? { exp, userId: uid } : null;
+		if (!valid) return null;
+		return adminUserId ? { exp, userId: 0, adminUserId, authVersion } : { exp, userId: uid };
 	} catch (_) {
 		return null;
 	}

@@ -2,6 +2,8 @@ import r2Service from './r2-service';
 import { normalizeObjectKey } from '../utils/object-key-utils';
 import { verifyObjectAccess } from '../utils/object-token';
 import { getUserDb, getMailDb } from '../utils/db-accessor.js';
+import { isAdminUser } from '../utils/admin-utils.js';
+import { authVersionOf } from '../utils/one-time-credential.js';
 
 /**
  * Single read path for every worker-hosted object URL (`/oss/*`,
@@ -38,6 +40,25 @@ export async function readObjectForRequest(c, key, url) {
 			} catch (_) {
 				// A legacy/partial schema must not turn a valid object read into 500.
 			}
+		} else {
+			if (!access.adminUserId) return null;
+			const adminRow = await getUserDb(c).prepare(
+				'SELECT email, status, is_del, auth_version FROM user WHERE user_id = ? LIMIT 1'
+			).bind(access.adminUserId).first();
+			if (
+				!adminRow ||
+				Number(adminRow.status) !== 0 ||
+				Number(adminRow.is_del) !== 0 ||
+				authVersionOf(adminRow) !== access.authVersion ||
+				!isAdminUser(c, adminRow)
+			) {
+				return null;
+			}
+			const attachment = await getMailDb(c).prepare(
+				'SELECT filename FROM attachments WHERE key = ? AND user_id = 0 LIMIT 1'
+			).bind(safeKey).first();
+			if (!attachment) return null;
+			filename = attachment.filename || null;
 		}
 	}
 
