@@ -7,7 +7,7 @@ import cryptoUtils from '../utils/crypto-utils';
 import { ensureAiBudgetSchema } from '../utils/ai-budget.js';
 import { MAIL_BODY_BYTES_SQL } from '../utils/mail-pipeline.js';
 import { ensureSendQuotaPeriods } from '../utils/send-quota-period.js';
-import { ensureMailReliabilitySchema, backfillWelcomeReceipts } from '../utils/mail-reliability-schema.js';
+import { ensureMailReliabilitySchema, ensureObjectDeletionQueue, backfillWelcomeReceipts } from '../utils/mail-reliability-schema.js';
 import { ensureNoticeDeliverySchema } from '../utils/notice-delivery-schema.js';
 import { ensureAuthSecurityOperationSchema } from '../utils/auth-security-operation.js';
 import { ensureUserSessionTable } from '../utils/session-auth-store.js';
@@ -578,23 +578,7 @@ const dbInit = {
 	async v3_22DB(c) {
 		const mailDb = getMailDb(c);
 
-		await mailDb.prepare(`
-			CREATE TABLE IF NOT EXISTS object_deletion_queue (
-				id INTEGER PRIMARY KEY AUTOINCREMENT,
-				object_key TEXT NOT NULL,
-				user_id INTEGER NOT NULL DEFAULT 0,
-				attempts INTEGER NOT NULL DEFAULT 0,
-				status TEXT NOT NULL DEFAULT 'pending',
-				last_error TEXT,
-				lease_token TEXT,
-				next_retry_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-				create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
-				UNIQUE(object_key, user_id)
-			)
-		`).run();
-		await mailDb.prepare(
-			`CREATE INDEX IF NOT EXISTS idx_object_deletion_queue_due ON object_deletion_queue(status, next_retry_at)`
-		).run();
+		await ensureObjectDeletionQueue(mailDb);
 
 		const indexes = [
 			`CREATE INDEX IF NOT EXISTS idx_attachments_email_id ON attachments(email_id);`,
@@ -1895,6 +1879,7 @@ const dbInit = {
 				add_email_verify INTEGER NOT NULL
 			)
 		`).run();
+		await this.v2_7DB(c);
 
 		await userDb.prepare(`
 			CREATE TABLE IF NOT EXISTS setting_ext (
