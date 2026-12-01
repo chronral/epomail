@@ -341,4 +341,14 @@ describe('Object ownership and capability signing', () => {
 		await env.db.prepare('DELETE FROM attachments WHERE key = ? AND user_id = 0').bind(key).run();
 		expect((await SELF.fetch(`https://example.com${batchUrl.pathname}${batchUrl.search}`)).status).toBe(404);
 	});
+
+	it('converts quoted data:image/bmp inline images into outgoing CID attachment parts', async () => {
+		const bmpB64 = 'Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAA/wAA';
+		const quotedHtml = `<blockquote><img src="data:image/bmp;base64,${bmpB64}"></blockquote>`;
+		const prepared = await attService.toImageUrlHtml({ env }, quotedHtml, 2);
+		expect(prepared.imageDataList).toHaveLength(1);
+		expect(prepared.imageDataList[0].mimeType).toBe('image/bmp');
+		expect(prepared.imageDataList[0].key).toMatch(/^attachments\/[0-9a-f]+\.bmp$/);
+		expect(prepared.html).toContain(`src="cid:${prepared.imageDataList[0].contentId}"`);
+	});
 });

@@ -123,6 +123,7 @@ import {userDraftStore} from "@/store/draft.js";
 import {useWriterStore} from "@/store/writer.js";
 import db from "@/db/db.js";
 import { composePayload, createDraftSession, hasDraftContent } from '@/utils/compose-draft.js';
+import { materializeQuotedImages } from '@/utils/quote-images.js';
 import { resolveTabSession, isSameTabIdentity, tabSession } from '@/utils/tab-session.js';
 import {useI18n} from "vue-i18n";
 import {ElMessageBox} from "element-plus";
@@ -654,17 +655,11 @@ function captureQuoteContext() {
 async function formatImageAsync(content, quoteCurrent) {
   if (!content) return '';
   quote.value = { content };
-  const pattern = /(["'])(?:{{domain}}|\/)?(attachments\/[A-Za-z0-9._/-]+)\1/g;
-  const images = new Map();
-  for (const [, , key] of content.matchAll(pattern)) {
-    if (!quoteCurrent()) return '';
-    if (images.has(key)) continue;
-    const source = await quoteAttachments.readAttachment(key, blob =>
-      /^image\/(png|jpeg|gif|webp|avif)$/i.test(blob.type) ? fileToBase64(blob, true) : '');
-    images.set(key, source || '');
-  }
-  return content.replace(pattern, (_, delimiter, key) => delimiter + images.get(key) + delimiter)
-    .replace(/{{domain}}static\//g, '/oss/static/');
+  return materializeQuotedImages(content, {
+    quoteCurrent,
+    readAttachment: quoteAttachments.readAttachment,
+    toDataUrl: blob => fileToBase64(blob, true)
+  });
 }
 
 function open() {

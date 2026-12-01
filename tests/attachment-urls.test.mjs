@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const requireVue = createRequire(new URL('../mail-vue/package.json', import.meta.url));
 const { createServer } = await import(requireVue.resolve('vite'));
-let server, useAttachmentUrls, fixture, vue;
+let server, useAttachmentUrls, materializeQuotedImages, fixture, vue;
 before(async () => {
   server = await createServer({
     configFile: false, root: fileURLToPath(new URL('../mail-vue', import.meta.url)),
@@ -35,6 +35,7 @@ before(async () => {
     }]
   });
   ({ useAttachmentUrls } = await server.ssrLoadModule('/src/utils/attachment-urls.js'));
+  ({ materializeQuotedImages } = await server.ssrLoadModule('/src/utils/quote-images.js'));
   fixture = await server.ssrLoadModule('@/request/object.js');
   vue = requireVue('vue');
 });
@@ -266,5 +267,32 @@ test('renews expired inline images without replacing messages array or mutating 
   } finally {
     scope.stop();
     fixture.setReject(false);
+  }
+});
+
+test('materializeQuotedImages preserves inline image/bmp while rejecting non-raster MIME types', async t => {
+  const bmpBytes = Uint8Array.from(Buffer.from(
+    '424d3a000000000000003600000028000000010000000100000001001800000000000400000000000000000000000000000000000000ff000000',
+    'hex'
+  ));
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (String(url).includes('shot.bmp')) {
+      return new Response(bmpBytes, { status: 200, headers: { 'Content-Type': 'image/bmp' } });
+    }
+    return new Response('<svg></svg>', { status: 200, headers: { 'Content-Type': 'image/svg+xml' } });
+  });
+  const html = '<p><img src="{{domain}}attachments/shot.bmp"><img src="{{domain}}attachments/vector.svg"></p>';
+  const scope = vue.effectScope();
+  try {
+    const urls = scope.run(() => useAttachmentUrls(() => [{ content: html }], () => 'user1/alias1'));
+    const rewritten = await materializeQuotedImages(html, {
+      quoteCurrent: () => true,
+      readAttachment: urls.readAttachment,
+      toDataUrl: async blob => `data:${blob.type};base64,${Buffer.from(await blob.arrayBuffer()).toString('base64')}`
+    });
+    assert.match(rewritten, /src="data:image\/bmp;base64,Qk06/);
+    assert.match(rewritten, /<img src="">/);
+  } finally {
+    scope.stop();
   }
 });
