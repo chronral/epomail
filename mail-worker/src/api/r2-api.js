@@ -6,7 +6,7 @@ import attService from '../service/att-service';
 import userContext from '../security/user-context';
 import { normalizeObjectKey } from '../utils/object-key-utils';
 import { isAdminUser } from '../utils/admin-utils';
-import { buildSignedObjectUrl } from '../utils/object-token';
+import { buildSignedObjectUrl, deriveAdminSessionTag } from '../utils/object-token';
 import { authVersionOf } from '../utils/one-time-credential.js';
 import { readObjectForRequest } from '../service/object-serve-service';
 
@@ -39,17 +39,27 @@ app.get('/oss-url/*', async (c) => {
 
 	let ownerUserId = null;
 	let adminScoped = false;
+	let adminPolicyEpoch = null;
+	let adminSessionId = 0;
+	let adminSessionTag = '';
 	if (key.startsWith('attachments/')) {
 		const ownOwners = await attService.findOwnedKeyOwners(c, [key], userId);
 		if (ownOwners.has(key)) {
 			ownerUserId = userId;
 		} else if (admin) {
-			const adminOwners = await attService.findAdminAllowedKeyOwners(c, [key]);
-			if (!adminOwners.has(key)) {
+			const sessionCtx = userContext.getSessionContext(c);
+			if (!sessionCtx?.token) {
 				return c.json(result.fail('Object Not Found', 404), 404);
 			}
-			ownerUserId = adminOwners.get(key) || 0;
+			const adminRes = await attService.findAdminAllowedKeyOwnersWithPolicy(c, [key]);
+			if (!adminRes.valid || !adminRes.epochValid || !adminRes.owners.has(key)) {
+				return c.json(result.fail('Object Not Found', 404), 404);
+			}
+			ownerUserId = adminRes.owners.get(key) || 0;
 			adminScoped = true;
+			adminPolicyEpoch = adminRes.privacyEpoch;
+			adminSessionId = Number(sessionCtx.sessionId) || 0;
+			adminSessionTag = await deriveAdminSessionTag(c, userId, sessionCtx.token);
 		} else {
 			return c.json(result.fail('Object Not Found', 404), 404);
 		}
@@ -62,7 +72,15 @@ app.get('/oss-url/*', async (c) => {
 			c,
 			key,
 			adminScoped
-				? { userId: ownerUserId, adminUserId: userId, authVersion: authVersionOf(user), ttlSeconds: 300 }
+				? {
+					userId: ownerUserId,
+					adminUserId: userId,
+					authVersion: authVersionOf(user),
+					privacyEpoch: adminPolicyEpoch,
+					sessionId: adminSessionId,
+					sessionTag: adminSessionTag,
+					ttlSeconds: 300
+				}
 				: { userId: ownerUserId, ttlSeconds: 300 }
 		)
 		: await r2Service.getDownloadUrl(c, key, null, ownerUserId);
@@ -95,9 +113,15 @@ app.post('/oss-url/batch', async (c) => {
 	const attachmentKeys = uniqueKeys.filter(key => key.startsWith('attachments/'));
 	const ownOwners = await attService.findOwnedKeyOwners(c, attachmentKeys, userId);
 	const adminLookupKeys = admin ? attachmentKeys.filter(key => !ownOwners.has(key)) : [];
-	const adminOwners = adminLookupKeys.length
-		? await attService.findAdminAllowedKeyOwners(c, adminLookupKeys)
-		: new Map();
+	const sessionCtx = adminLookupKeys.length ? userContext.getSessionContext(c) : null;
+	const adminRes = adminLookupKeys.length && sessionCtx?.token
+		? await attService.findAdminAllowedKeyOwnersWithPolicy(c, adminLookupKeys)
+		: { owners: new Map(), valid: false, epochValid: false, privacyEpoch: null };
+	const adminOwners = adminRes.valid && adminRes.epochValid ? adminRes.owners : new Map();
+	const adminSessionTag = adminOwners.size > 0 && sessionCtx?.token
+		? await deriveAdminSessionTag(c, userId, sessionCtx.token)
+		: '';
+	const adminSessionId = Number(sessionCtx?.sessionId) || 0;
 
 	const urls = {};
 	const outcomes = await Promise.allSettled(uniqueKeys.map(async (key) => {
@@ -106,12 +130,15 @@ app.post('/oss-url/batch', async (c) => {
 				urls[key] = await buildSignedObjectUrl(c, key, { userId, ttlSeconds: 3600 });
 				return;
 			}
-			if (!admin || !adminOwners.has(key)) return;
+			if (!admin || !adminOwners.has(key) || !adminSessionTag) return;
 			const ownerUserId = adminOwners.get(key) || 0;
 			urls[key] = await buildSignedObjectUrl(c, key, {
 				userId: ownerUserId,
 				adminUserId: userId,
 				authVersion: authVersionOf(user),
+				privacyEpoch: adminRes.privacyEpoch,
+				sessionId: adminSessionId,
+				sessionTag: adminSessionTag,
 				ttlSeconds: 3600
 			});
 			return;

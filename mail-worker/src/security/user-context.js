@@ -36,6 +36,10 @@ const userContext = {
 
 	getLoginEmail(c) {
 		return c.get('loginEmail') || '';
+	},
+
+	getSessionContext(c) {
+		return c.get('sessionContext') || { sessionId: 0, token: '' };
 	}
 };
 export default userContext;

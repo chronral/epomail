@@ -720,6 +720,10 @@ const dbInit = {
 				`INSERT OR IGNORE INTO setting_ext (key, value) VALUES (?, ?)`
 			).bind(item.key, item.def).run();
 		}
+
+		await userDb.prepare(
+			`INSERT OR IGNORE INTO setting_ext (key, value) VALUES ('allMailPrivacyEpoch', '0')`
+		).run();
 	},
 
 	// v3_17DB: 违规裁决闭环迁移：
@@ -1887,6 +1891,10 @@ const dbInit = {
 				value TEXT NOT NULL
 			)
 		`).run();
+
+		await userDb.prepare(
+			`INSERT OR IGNORE INTO setting_ext (key, value) VALUES ('allMailPrivacyEpoch', '0')`
+		).run();
 
 		await userDb.prepare(`
 			INSERT INTO setting (

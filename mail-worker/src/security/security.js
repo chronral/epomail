@@ -237,7 +237,8 @@ app.use('*', async (c, next) => {
 	}
 
 	// A daily refresh may return an older KV replica. D1 owns identity and role.
-	c.set('user', { ...authInfo.user, ...currentIdentity })
+	c.set('user', { ...authInfo.user, ...currentIdentity });
+	c.set('sessionContext', { sessionId: Number(currentUser?.session_id) || 0, token });
 
 	return await next();
 });

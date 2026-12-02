@@ -250,7 +250,7 @@ describe('authoritative public and Telegram privacy closure', () => {
   expect(await issueTelegramReadToken(c, mid, 'personal')).toBeTruthy();
  });
 
- it('retires unscoped legacy TG tokens and v1 object signatures, not fresh v2 downloads', async () => {
+ it('retires unscoped legacy TG tokens and v1/v2 object signatures, not fresh v3 downloads', async () => {
   const oldRead = await jwtUtils.generateToken(c, { emailId: mid }, 3600);
   expect((await readPage(oldRead)).status).toBe(404);
   const expires = Math.floor(Date.now() / 1000) + 60;
@@ -261,6 +261,9 @@ describe('authoritative public and Telegram privacy closure', () => {
   expect(await verifyObjectAccess(c, blobKey, oldUrl)).toBeNull();
   oldUrl.searchParams.set('v', '2');
   expect(await verifyObjectAccess(c, blobKey, oldUrl)).toBeNull();
+  const v2Sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`epomail-object-v2\n${blobKey}\n${expires}\n${uid}`));
+  const v2Url = new URL(`${base}/oss/${blobKey}?v=2&exp=${expires}&uid=${uid}&sig=${btoa(String.fromCharCode(...new Uint8Array(v2Sig))).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')}`);
+  expect(await verifyObjectAccess(c, blobKey, v2Url)).toBeNull();
   const fresh = await buildSignedObjectUrl(c, blobKey, { userId: uid, ttlSeconds: 60 });
   expect(await verifyObjectAccess(c, blobKey, new URL(fresh, base))).toMatchObject({ userId: uid });
   const response = await SELF.fetch(new URL(fresh, base));

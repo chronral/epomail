@@ -28,7 +28,7 @@ before(async () => {
             calls.push([...keys]);
             if (beforeSign) await beforeSign(keys);
             if (reject) throw new Error('Signing unavailable');
-            return {urls: Object.fromEntries(keys.filter(key => !key.includes('foreign')).map(key => [key, '/oss/' + key + '?v=2&uid=7&exp=' + (Math.floor(Date.now()/1000) + 3600) + '&sig=test']))};
+            return {urls: Object.fromEntries(keys.filter(key => !key.includes('foreign')).map(key => [key, '/oss/' + key + '?v=3&uid=7&exp=' + (Math.floor(Date.now()/1000) + 3600) + '&sig=test']))};
           }
         `;
       }

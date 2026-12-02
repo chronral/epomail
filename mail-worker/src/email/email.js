@@ -6,6 +6,7 @@ import attService from '../service/att-service';
 import constant from '../const/constant';
 import fileUtils from '../utils/file-utils';
 import { emailConst, isDel, settingConst } from '../const/entity-const';
+import { resolvePrivacyModePreferAuthoritative } from '../utils/privacy-mode.js';
 import emailUtils from '../utils/email-utils';
 import roleService from '../service/role-service';
 import userService from '../service/user-service';
@@ -345,14 +346,14 @@ export async function email(message, env, ctx) {
 				throw error;
 			}
 
-			const sysMailMode = Number(allMailMode ?? 0);
+			const sysMailMode = await resolvePrivacyModePreferAuthoritative({ env }, { allMailMode });
 
 
 		const systemRuleMatches = ruleType !== settingConst.ruleType.RULE ||
 			String(ruleEmail || '').split(',').some(addr => addr.trim().toLowerCase() === message.to.toLowerCase());
 
 		// 转发到系统管理员TG (System TG Bot for Admin)
-		if (systemRuleMatches && sysMailMode !== 2 && tgBotStatus === settingConst.tgBotStatus.OPEN && tgChatId) {
+		if (systemRuleMatches && (sysMailMode === 0 || sysMailMode === 1) && tgBotStatus === settingConst.tgBotStatus.OPEN && tgChatId) {
 			if (sysMailMode === 1) {
 				// 全部邮件模式：转发的是全部邮件
 				await telegramService.sendEmailToBot({ env }, emailRow);
@@ -365,8 +366,7 @@ export async function email(message, env, ctx) {
 		}
 
 		// 转发到其他邮箱 (系统管理员全局转发 - 严格按模式控制)
-		if (systemRuleMatches && sysMailMode !== 2 && forwardStatus === settingConst.forwardStatus.OPEN && forwardEmail) {
-			const sysMailMode = Number(allMailMode ?? 0);
+		if (systemRuleMatches && (sysMailMode === 0 || sysMailMode === 1) && forwardStatus === settingConst.forwardStatus.OPEN && forwardEmail) {
 			let allowSystemForward = false;
 			if (sysMailMode === 1) {
 				// 全部邮件模式：转发全站邮件
@@ -376,9 +376,6 @@ export async function email(message, env, ctx) {
 				if (emailRow.isSpam === 1 || isSpamVal === 1 || emailRow.status === emailConst.status.NOONE) {
 					allowSystemForward = true;
 				}
-			} else if (sysMailMode === 2) {
-				// 加密邮件模式：全局第三方转发完全关闭 (系统邮箱仅作为受信任号池)
-				allowSystemForward = false;
 			}
 
 			if (allowSystemForward) {

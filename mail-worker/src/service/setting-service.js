@@ -87,8 +87,9 @@ import BizError from '../error/biz-error';
 import {t} from '../i18n/i18n'
 import verifyRecordService from './verify-record-service';
 import userContext from '../security/user-context';
-import { isDualDbMode, getDbModeInfo } from '../utils/db-accessor';
+import { isDualDbMode, getDbModeInfo, getUserDb } from '../utils/db-accessor';
 import { encryptProviderSecret } from '../utils/oauth-secret-crypto.js';
+import { parseAllMailMode, readAuthoritativePrivacyState, bumpAllMailPrivacyEpoch, PRIVACY_EPOCH_EXT_KEY } from '../utils/privacy-mode.js';
 
 // A deployment must opt in only after installing and verifying a compatible
 // PAT consumer. Revoking existing credentials never requires issuance.
@@ -172,6 +173,9 @@ const settingService = {
 						value TEXT NOT NULL
 					)
 				`).run();
+				await userDb.prepare(
+					`INSERT OR IGNORE INTO setting_ext (key, value) VALUES (?, '0')`
+				).bind(PRIVACY_EPOCH_EXT_KEY).run();
 			} catch (_) {
 				// Ignore when mocked DB does not support DDL
 			}
@@ -308,8 +312,8 @@ const settingService = {
 		setting.emailPrefixFilter = (setting.emailPrefixFilter || '').split(",").filter(Boolean);
 
 		let isTotp = true;
-		const mode = Number(setting.allMailMode);
-		if (mode === 0 || mode === 2) {
+		const mode = parseAllMailMode(setting.allMailMode);
+		if (mode !== 1) {
 			isTotp = true;
 		} else {
 			try {
@@ -318,7 +322,7 @@ const settingService = {
 			} catch (e) {}
 		}
 
-		if (mode === 0 || mode === 2) {
+		if (mode !== 1) {
 			setting.totp = 1;
 			setting.forceTotp = 1;
 		} else {
@@ -479,8 +483,9 @@ const settingService = {
 
 		const isTotp = await this.isTotpEnabled(c, settingRow);
 
-		// In Mode 0 (Privacy) and Mode 2 (Encrypted), TOTP is mandatory (1) and cannot be disabled
-		if (Number(settingRow.allMailMode) === 0 || Number(settingRow.allMailMode) === 2) {
+		const authMode = parseAllMailMode(settingRow.allMailMode);
+		// In Mode 0 (Privacy) and Mode 2 (Encrypted), or unknown mode, TOTP is mandatory (1)
+		if (authMode !== 1) {
 			settingRow.totp = 1;
 			settingRow.forceTotp = 1;
 		} else {
@@ -502,7 +507,7 @@ const settingService = {
 				settingRow = {};
 			}
 		}
-		const mode = Number(settingRow.allMailMode);
+		const mode = parseAllMailMode(settingRow.allMailMode);
 		if (mode === 0 || mode === 2) {
 			return true;
 		}
@@ -515,6 +520,7 @@ const settingService = {
 
 	async set(c, params) {
 		await this.ensureSettingColumns(c);
+		const prevPrivacy = await readAuthoritativePrivacyState(c);
 		const settingData = await this.query(c);
 
 		// Storage engine changes must not strand existing objects. This mirrors
@@ -610,15 +616,15 @@ const settingService = {
 		}
 
 		if (params.allMailMode !== undefined) {
-			const m = Number(params.allMailMode);
-			params.allMailMode = [0, 1, 2].includes(m) ? m : 0;
+			const parsedMode = parseAllMailMode(params.allMailMode);
+			params.allMailMode = parsedMode !== null ? parsedMode : 0;
 			if (params.allMailMode === 2) {
 				params.tgBotStatus = 1;
 				params.ruleEmail = '';
 				params.ruleType = 0;
 			}
 		} else {
-			const currentMode = Number(settingData.allMailMode);
+			const currentMode = prevPrivacy.valid ? prevPrivacy.mode : parseAllMailMode(settingData.allMailMode);
 			if (currentMode === 2) {
 				if (params.tgBotStatus !== undefined) {
 					params.tgBotStatus = 1;
@@ -631,7 +637,9 @@ const settingService = {
 				}
 			}
 		}
-		const targetMode = params.allMailMode !== undefined ? Number(params.allMailMode) : Number(settingData.allMailMode);
+		const targetMode = params.allMailMode !== undefined
+			? params.allMailMode
+			: (prevPrivacy.valid ? prevPrivacy.mode : parseAllMailMode(settingData.allMailMode));
 
 		if (params.totp !== undefined) {
 			let totpVal = Number(params.totp) === 0 ? '0' : '1';
@@ -787,6 +795,13 @@ const settingService = {
 
 		if (Object.keys(updateData).length > 0) {
 			await orm(c).update(settingEntity).set(updateData).run();
+		}
+
+		if (
+			params.allMailMode !== undefined &&
+			(!prevPrivacy.valid || !prevPrivacy.epochValid || prevPrivacy.mode !== params.allMailMode)
+		) {
+			await bumpAllMailPrivacyEpoch(getUserDb(c));
 		}
 
 		const extUpdates = [

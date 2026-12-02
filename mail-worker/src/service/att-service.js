@@ -5,7 +5,8 @@ import { and, eq, isNull, inArray, desc, asc, getTableColumns } from 'drizzle-or
 import r2Service from './r2-service';
 import constant from '../const/constant';
 import fileUtils from '../utils/file-utils';
-import { attConst } from '../const/entity-const';
+import { attConst, emailConst, isDel } from '../const/entity-const';
+import { readAuthoritativePrivacyState } from '../utils/privacy-mode.js';
 import { parseHTML } from 'linkedom';
 import { v4 as uuidv4 } from 'uuid';
 import domainUtils from '../utils/domain-uitls';
@@ -786,57 +787,90 @@ const attService = {
 	},
 
 	/**
-	 * Resolve attachment owners visible to an administrator under the active
-	 * All Mail privacy mode:
+	 * Resolve attachment owners visible to an administrator under authoritative D1
+	 * All Mail privacy state (never stale KV, strictly failing closed on missing/invalid):
 	 * - mode 2 (Encrypted Mail Mode): no cross-user or unassigned All Mail access
-	 * - mode 0 (Privacy Mail Mode): only unassigned (user_id=0), spam, deleted or NOONE mail
-	 * - mode 1 (All Mail Mode): all existing attachment rows
+	 * - mode 0 (Privacy Mail Mode): only unassigned (user_id=0), spam, deleted or NOONE (status=7) mail, excluding SAVING (status=6)
+	 * - mode 1 (All Mail Mode): all non-SAVING email attachments joined by email_id + user_id + account_id
 	 */
-	async findAdminAllowedKeyOwners(c, keys) {
+	async findAdminAllowedKeyOwnersWithPolicy(c, keys) {
 		const uniqueKeys = [...new Set((keys || []).filter(key => typeof key === 'string' && key))];
-		if (uniqueKeys.length === 0) return new Map();
+		const emptyPolicy = { owners: new Map(), mode: null, privacyEpoch: null, valid: false, epochValid: false };
+		if (uniqueKeys.length === 0) return emptyPolicy;
 
-		const setting = await settingService.query(c).catch(() => ({}));
-		const mode = Number(setting?.allMailMode);
-		if (mode === 2) return new Map();
-		if (mode !== 0) return await this.findOwnedKeyOwners(c, uniqueKeys, null);
+		const policy = await readAuthoritativePrivacyState(c);
+		if (!policy.valid || policy.mode === 2) {
+			return { owners: new Map(), mode: policy.mode, privacyEpoch: policy.privacyEpoch, valid: policy.valid, epochValid: policy.epochValid };
+		}
 
 		const mailDb = getMailDb(c);
 		const owners = new Map();
+		const mode0Filter = policy.mode === 0
+			? `AND (e.user_id = 0 OR e.is_spam = 1 OR e.is_del = ${isDel.DELETE} OR e.status = ${emailConst.status.NOONE})`
+			: '';
+
 		for (let i = 0; i < uniqueKeys.length; i += 90) {
 			const chunk = uniqueKeys.slice(i, i + 90);
 			const placeholders = chunk.map(() => '?').join(', ');
 			const res = await mailDb.prepare(`
 				SELECT a.key AS key, a.user_id AS userId
 				FROM attachments a
-				LEFT JOIN email e ON e.email_id = a.email_id
+				INNER JOIN email e
+					ON e.email_id = a.email_id
+					AND e.user_id = a.user_id
+					AND e.account_id = a.account_id
 				WHERE a.key IN (${placeholders})
-					AND (a.user_id = 0 OR e.is_spam = 1 OR e.is_del = 1 OR e.status = 4)
+					AND e.status <> ${emailConst.status.SAVING}
+					${mode0Filter}
 				ORDER BY a.att_id ASC
 			`).bind(...chunk).all();
 			for (const row of res.results || []) {
 				if (!owners.has(row.key)) owners.set(row.key, Number(row.userId) || 0);
 			}
 		}
-		return owners;
+		return {
+			owners,
+			mode: policy.mode,
+			privacyEpoch: policy.privacyEpoch,
+			valid: policy.valid,
+			epochValid: policy.epochValid
+		};
+	},
+
+	async findAdminAllowedKeyOwners(c, keys) {
+		const res = await this.findAdminAllowedKeyOwnersWithPolicy(c, keys);
+		return res.owners;
+	},
+
+	async isAdminAllowedAttachmentReadWithPolicy(c, key, ownerUserId = 0, preloadedPolicy = null) {
+		const policy = preloadedPolicy || await readAuthoritativePrivacyState(c);
+		if (!policy?.valid || policy.mode === 2) return false;
+		if (!key || typeof key !== 'string') return false;
+		const normalizedOwnerId = Number(ownerUserId ?? 0);
+		if (!Number.isSafeInteger(normalizedOwnerId) || normalizedOwnerId < 0) return false;
+
+		const mode0Filter = policy.mode === 0
+			? `AND (e.user_id = 0 OR e.is_spam = 1 OR e.is_del = ${isDel.DELETE} OR e.status = ${emailConst.status.NOONE})`
+			: '';
+
+		const row = await getMailDb(c).prepare(`
+			SELECT 1 AS allowed
+			FROM attachments a
+			INNER JOIN email e
+				ON e.email_id = a.email_id
+				AND e.user_id = a.user_id
+				AND e.account_id = a.account_id
+			WHERE a.key = ?
+				AND a.user_id = ?
+				AND e.status <> ${emailConst.status.SAVING}
+				${mode0Filter}
+			LIMIT 1
+		`).bind(key, normalizedOwnerId).first();
+		return Boolean(row);
 	},
 
 	async isAdminAllowedAttachmentRead(c, key, ownerUserId = 0) {
-		const setting = await settingService.query(c).catch(() => ({}));
-		const mode = Number(setting?.allMailMode);
-		if (mode === 2) return false;
-		if (mode === 0 && ownerUserId > 0) {
-			const row = await getMailDb(c).prepare(`
-				SELECT 1 AS allowed
-				FROM attachments a
-				INNER JOIN email e ON e.email_id = a.email_id
-				WHERE a.key = ? AND a.user_id = ?
-					AND (e.is_spam = 1 OR e.is_del = 1 OR e.status = 4)
-				LIMIT 1
-			`).bind(key, ownerUserId).first();
-			return Boolean(row);
-		}
-		return true;
+		return await this.isAdminAllowedAttachmentReadWithPolicy(c, key, ownerUserId, null);
 	},
 
 	/**

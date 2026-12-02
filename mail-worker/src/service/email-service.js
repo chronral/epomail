@@ -44,6 +44,7 @@ import { reserveInboundQuota } from './mail-reliability-service.js';
 import rateLimit from '../utils/rate-limit.js';
 import { RESERVED_SYSTEM_LABELS } from '../email/rule-engine.js';
 import { updateSessionUserFields } from '../utils/session-auth-store.js';
+import { parseAllMailMode, readAuthoritativePrivacyState } from '../utils/privacy-mode.js';
 
 export function isOfficialEmailRow(item) {
 	return item?.isOfficial === 1;
@@ -547,8 +548,8 @@ const emailService = {
 		}
 
 		// In Mode 0 (Privacy Mail Mode): Restored emails are back in Inbox, so encrypt them
-		const settingRow = await settingService.query(c);
-		const mode = Number(settingRow?.allMailMode);
+		const policy = await readAuthoritativePrivacyState(c);
+		const mode = policy.valid ? policy.mode : parseAllMailMode((await settingService.query(c).catch(() => ({})))?.allMailMode);
 		if (mode === 0 && userId) {
 			const cryptoKey = await emailCryptoUtils.getEmailRecordKey(c.env, userId);
 			for (const row of emailRows) {
@@ -2436,18 +2437,19 @@ const emailService = {
 			);
 		}
 
-		// Privacy mode filtering:
-		// Mode 1 (allMailMode === 1): Admin sees all emails (plaintext)
-		// Mode 0 (allMailMode === 0): Admin only sees spam / deleted / noone emails (plaintext in mode 0)
+		// Privacy mode filtering (authoritative D1, never stale KV; fail closed on invalid/missing):
+		// Mode 1 (allMailMode === 1): Admin sees all non-SAVING emails
+		// Mode 0 (allMailMode === 0): Admin only sees unassigned (userId=0), spam, deleted or NOONE (status=7) non-SAVING emails
 		// Mode 2 (allMailMode === 2): Admin strictly forbidden from listing/viewing any user emails
-		const settingRow = await settingService.query(c);
-		const mode = Number(settingRow?.allMailMode);
-		if (mode === 2) {
+		const policy = await readAuthoritativePrivacyState(c);
+		if (!policy.valid || policy.mode === 2) {
 			return { list: [], total: 0, latestEmail: { emailId: 0, accountId: 0, userId: 0 } };
 		}
-		if (mode === 0) {
+		conditions.push(ne(email.status, emailConst.status.SAVING));
+		if (policy.mode === 0) {
 			conditions.push(
 				or(
+					eq(email.userId, 0),
 					eq(email.isSpam, 1),
 					eq(email.isDel, isDel.DELETE),
 					eq(email.status, emailConst.status.NOONE)
@@ -2486,17 +2488,14 @@ const emailService = {
 			eq(email.type, emailConst.type.RECEIVE),
 			ne(email.status, emailConst.status.SAVING)
 		];
-		if (mode === 0) {
+		if (policy.mode === 0) {
 			latestConditions.push(
 				or(
+					eq(email.userId, 0),
 					eq(email.isSpam, 1),
 					eq(email.isDel, isDel.DELETE),
 					eq(email.status, emailConst.status.NOONE)
 				)
-			);
-		} else if (mode === 2) {
-			latestConditions.push(
-				eq(email.status, emailConst.status.NOONE)
 			);
 		}
 
@@ -2543,9 +2542,8 @@ const emailService = {
 	async allEmailLatest(c, params) {
 
 		const { emailId } = params;
-		const settingRow = await settingService.query(c);
-		const mode = Number(settingRow?.allMailMode);
-		if (mode === 2) {
+		const policy = await readAuthoritativePrivacyState(c);
+		if (!policy.valid || policy.mode === 2) {
 			return [];
 		}
 
@@ -2554,9 +2552,10 @@ const emailService = {
 			eq(email.type, emailConst.type.RECEIVE),
 			ne(email.status, emailConst.status.SAVING)
 		];
-		if (mode === 0) {
+		if (policy.mode === 0) {
 			conditions.push(
 				or(
+					eq(email.userId, 0),
 					eq(email.isSpam, 1),
 					eq(email.isDel, isDel.DELETE),
 					eq(email.status, emailConst.status.NOONE)

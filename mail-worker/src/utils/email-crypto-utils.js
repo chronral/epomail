@@ -6,6 +6,7 @@
  */
 
 import { emailConst } from '../const/entity-const.js';
+import { parseAllMailMode } from './privacy-mode.js';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -353,18 +354,19 @@ const emailCryptoUtils = {
 	 * - Mode 0 (隐私邮件模式): Encrypted UNLESS in trash/spam/noone (returns !isTrashOrSpam)
 	 */
 	shouldEncryptEmail(mode, emailRecord = {}) {
-		const m = Number(mode);
+		const m = parseAllMailMode(mode);
 		if (m === 1) {
 			return false; // 全部邮件模式
 		}
-		if (m === 2) {
-			return true; // 加密邮件模式 (包含垃圾箱全量加密)
+		if (m === 0) {
+			// Mode 0: 隐私邮件模式 (垃圾箱/垃圾邮件/无主件明文存储，其余密文存储)
+			const isTrashOrSpam = Number(emailRecord.isDel) === 1 ||
+				Number(emailRecord.isSpam) === 1 ||
+				Number(emailRecord.status) === emailConst.status.NOONE;
+			return !isTrashOrSpam;
 		}
-		// Mode 0: 隐私邮件模式 (垃圾箱明文存储，其余密文存储)
-		const isTrashOrSpam = Number(emailRecord.isDel) === 1 ||
-		                      Number(emailRecord.isSpam) === 1 ||
-		                      emailRecord.status === emailConst.status.NOONE;
-		return !isTrashOrSpam;
+		// Mode 2 (加密邮件模式) 或未知/非法配置一律 Fail-Closed 加密存储
+		return true;
 	},
 
 	PROTECTION_LEVELS: {

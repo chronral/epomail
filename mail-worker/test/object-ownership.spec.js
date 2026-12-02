@@ -55,9 +55,20 @@ async function seedAuth(userId, email, sessionToken) {
 
 async function cleanup() {
 	await env.db.prepare('DELETE FROM attachments').run();
+	await env.db.prepare('DELETE FROM email WHERE email_id IN (10, 11, 99, 301, 302, 303, 304)').run().catch(() => {});
 	await env.db.prepare('DELETE FROM user WHERE user_id IN (1, 2, 3)').run();
-	for (const key of ['auth-uid:1', 'auth-uid:2', 'auth-uid:3', 'attachments/owned-by-2.txt', 'attachments/owned-by-3.txt', 'attachments/unassigned-inbound.pdf']) {
+	await env.db.prepare('DELETE FROM setting').run().catch(() => {});
+	await env.db.prepare('DELETE FROM setting_ext').run().catch(() => {});
+	for (const key of ['auth-uid:1', 'auth-uid:2', 'auth-uid:3', 'setting:', 'attachments/owned-by-2.txt', 'attachments/owned-by-3.txt', 'attachments/unassigned-inbound.pdf']) {
 		await env.kv.delete(key);
+	}
+}
+
+async function setAuthoritativeMode(mode, epoch = null) {
+	await env.db.prepare('DELETE FROM setting').run();
+	await env.db.prepare('INSERT INTO setting (all_mail_mode) VALUES (?)').bind(mode).run();
+	if (epoch !== null) {
+		await env.db.prepare(`INSERT OR REPLACE INTO setting_ext (key, value) VALUES ('allMailPrivacyEpoch', ?)`).bind(String(epoch)).run();
 	}
 }
 
@@ -65,6 +76,31 @@ describe('Object ownership and capability signing', () => {
 	beforeAll(async () => {
 		await env.db.prepare(CREATE_ATTACHMENTS).run();
 		await env.db.prepare(CREATE_USERS).run();
+		await env.db.prepare(`CREATE TABLE IF NOT EXISTS setting (all_mail_mode INTEGER NOT NULL DEFAULT 0)`).run();
+		await env.db.prepare(`CREATE TABLE IF NOT EXISTS setting_ext (key TEXT PRIMARY KEY, value TEXT NOT NULL)`).run();
+		await env.db.prepare(`CREATE TABLE IF NOT EXISTS email (
+			email_id INTEGER PRIMARY KEY,
+			user_id INTEGER NOT NULL,
+			account_id INTEGER NOT NULL,
+			is_spam INTEGER NOT NULL DEFAULT 0,
+			is_del INTEGER NOT NULL DEFAULT 0,
+			status INTEGER NOT NULL DEFAULT 0
+		)`).run();
+		await env.db.prepare(`CREATE TABLE IF NOT EXISTS user_session (
+			seq INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			token TEXT NOT NULL,
+			token_hash TEXT,
+			payload TEXT NOT NULL DEFAULT '{}',
+			expires_at INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT DEFAULT CURRENT_TIMESTAMP
+		)`).run();
+		await env.db.prepare(`CREATE TABLE IF NOT EXISTS session_revocation (
+			token_hash TEXT PRIMARY KEY,
+			user_id INTEGER NOT NULL,
+			expires_at INTEGER NOT NULL DEFAULT 0,
+			revoked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+		)`).run();
 	});
 
 	afterAll(async () => {
@@ -75,9 +111,10 @@ describe('Object ownership and capability signing', () => {
 		await cleanup();
 		await seedUser(2, 'user2@example.com');
 		await seedUser(3, 'user3@example.com');
+		await setAuthoritativeMode(1, 0);
 		// Explicit settings fixture; keep real BYO lookup, ownership and KV reads.
 		vi.spyOn(settingService, 'query').mockResolvedValue({
-			userByoStorage: 1, r2Domain: '', bucket: '', endpoint: '', s3AccessKey: '', s3SecretKey: ''
+			userByoStorage: 1, allMailMode: 1, r2Domain: '', bucket: '', endpoint: '', s3AccessKey: '', s3SecretKey: ''
 		});
 	});
 
@@ -138,6 +175,7 @@ describe('Object ownership and capability signing', () => {
 	);
 
 	it('allows an administrator to sign existing attachment keys for mailbox audit views', async () => {
+		await env.db.prepare('INSERT OR REPLACE INTO email (email_id, user_id, account_id, is_spam, is_del, status) VALUES (11, 3, 21, 0, 0, 0)').run();
 		await env.db.prepare('INSERT INTO attachments (user_id, email_id, account_id, key, filename, size, type) VALUES (?, ?, ?, ?, ?, ?, ?)')
 			.bind(3, 11, 21, 'attachments/owned-by-3.txt', 'owned-by-3.txt', 10, 0).run();
 		await env.kv.put('attachments/owned-by-3.txt', 'user-three-file');
@@ -211,11 +249,12 @@ describe('Object ownership and capability signing', () => {
 			const foreign = await SELF.fetch(`https://example.com/api/oss-url/${key}`, { headers: { token: otherToken } });
 			expect(foreign.status).toBe(404);
 			expect((await foreign.json()).code).toBe(404);
-			const unowned = new URL(await buildSignedObjectUrl({ env }, key), 'https://example.com');
+			await expect(buildSignedObjectUrl({ env }, key)).rejects.toThrow();
+			const unownedSearch = `?v=3&exp=${Math.floor(Date.now() / 1000) + 300}&uid=0&sig=forged`;
 			for (const prefix of ['/oss/', '/api/oss/', '/']) {
 				const base = `https://example.com${prefix}${key}`;
 				expect((await SELF.fetch(base)).status).toBe(404);
-				expect((await SELF.fetch(base + unowned.search)).status).toBe(404);
+				expect((await SELF.fetch(base + unownedSearch)).status).toBe(404);
 				const response = await SELF.fetch(base + signed.search);
 				expect(response.status).toBe(200);
 				expect(await response.text()).toBe('private-body');
@@ -264,6 +303,7 @@ describe('Object ownership and capability signing', () => {
 
 	it('allows administrators to download unassigned All Mail attachments while keeping legacy ownerless links rejected and revocable', async () => {
 		const key = 'attachments/unassigned-inbound.pdf';
+		await env.db.prepare('INSERT OR REPLACE INTO email (email_id, user_id, account_id, is_spam, is_del, status) VALUES (99, 0, 0, 0, 0, 7)').run();
 		await env.db.prepare('INSERT INTO attachments (user_id, email_id, account_id, key, filename, size, type) VALUES (0, 99, 0, ?, ?, 14, 0)')
 			.bind(key, 'unassigned-report.pdf').run();
 		await env.kv.put(key, 'unassigned-pdf');
@@ -291,8 +331,8 @@ describe('Object ownership and capability signing', () => {
 		expect((await deniedBatch.json()).data.unavailable).toEqual([key]);
 
 		// Historical ownerless uid=0 capability without explicit administrator scope remains rejected.
-		const legacyOwnerless = new URL(await buildSignedObjectUrl({ env }, key), 'https://example.com');
-		expect((await SELF.fetch(`https://example.com/oss/${key}${legacyOwnerless.search}`)).status).toBe(404);
+		const forgedOwnerlessExp = Math.floor(Date.now() / 1000) + 300;
+		expect((await SELF.fetch(`https://example.com/oss/${key}?v=3&exp=${forgedOwnerlessExp}&uid=0&sig=forged`)).status).toBe(404);
 
 		// Mixed uid>0 + aid query parameters are rejected.
 		const ownedWithExtraParams = new URL(await buildSignedObjectUrl({ env }, key, { userId: 2 }), 'https://example.com');
@@ -369,7 +409,7 @@ describe('Object ownership and capability signing', () => {
 			await env.db.batch([
 				env.db.prepare('INSERT OR REPLACE INTO email (email_id, user_id, account_id, is_spam, is_del, status) VALUES (301, 3, 30, 0, 0, 0)'),
 				env.db.prepare('INSERT OR REPLACE INTO email (email_id, user_id, account_id, is_spam, is_del, status) VALUES (302, 3, 30, 1, 0, 0)'),
-				env.db.prepare('INSERT OR REPLACE INTO email (email_id, user_id, account_id, is_spam, is_del, status) VALUES (303, 0, 0, 0, 0, 4)'),
+				env.db.prepare('INSERT OR REPLACE INTO email (email_id, user_id, account_id, is_spam, is_del, status) VALUES (303, 0, 0, 0, 0, 7)'),
 				env.db.prepare('INSERT OR REPLACE INTO email (email_id, user_id, account_id, is_spam, is_del, status) VALUES (304, 1, 10, 0, 0, 0)'),
 				env.db.prepare('INSERT INTO attachments (user_id, email_id, account_id, key, filename, size, type) VALUES (3, 301, 30, ?, ?, 12, 0)').bind(privateKey, 'private.pdf'),
 				env.db.prepare('INSERT INTO attachments (user_id, email_id, account_id, key, filename, size, type) VALUES (3, 302, 30, ?, ?, 12, 0)').bind(spamKey, 'spam.pdf'),
@@ -389,6 +429,13 @@ describe('Object ownership and capability signing', () => {
 			}), { expirationTtl: 3600 });
 
 			let currentMode = 2;
+			let currentEpoch = 0;
+			const switchMode = async (nextMode) => {
+				if (nextMode !== currentMode) currentEpoch += 1;
+				currentMode = nextMode;
+				await setAuthoritativeMode(currentMode, currentEpoch);
+			};
+			await setAuthoritativeMode(currentMode, currentEpoch);
 			settingService.query.mockImplementation(async () => ({
 				userByoStorage: 1, allMailMode: currentMode, r2Domain: '', bucket: '', endpoint: '', s3AccessKey: '', s3SecretKey: ''
 			}));
@@ -405,7 +452,7 @@ describe('Object ownership and capability signing', () => {
 			expect((await SELF.fetch(`https://example.com/api/oss-url/${unassignedKey}`, { headers: { Authorization: adminToken } })).status).toBe(404);
 
 			// Mode 0 (Privacy Mail Mode): Admin cannot sign ordinary private user mail, CAN sign spam/deleted/unassigned + own mail.
-			currentMode = 0;
+			await switchMode(0);
 			const mode0Batch = await (await SELF.fetch('https://example.com/api/oss-url/batch', {
 				method: 'POST',
 				headers: { Authorization: adminToken, 'Content-Type': 'application/json' },
@@ -418,8 +465,8 @@ describe('Object ownership and capability signing', () => {
 			expect(mode0Batch.data.urls[adminOwnKey]).toBeTruthy();
 			expect((await SELF.fetch(`https://example.com/api/oss-url/${privateKey}`, { headers: { Authorization: adminToken } })).status).toBe(404);
 
-			// Mode 1 (All Mail Mode): Admin can sign private user mail, bound to admin identity + auth_version.
-			currentMode = 1;
+			// Mode 1 (All Mail Mode): Admin can sign private user mail, bound to admin identity + auth_version + privacy epoch.
+			await switchMode(1);
 			const mode1Res = await SELF.fetch(`https://example.com/api/oss-url/${privateKey}`, { headers: { Authorization: adminToken } });
 			expect(mode1Res.status).toBe(200);
 			const adminCrossUrl = new URL((await mode1Res.json()).data.url, 'https://example.com');
@@ -429,19 +476,23 @@ describe('Object ownership and capability signing', () => {
 			expect((await SELF.fetch(`https://example.com${adminCrossUrl.pathname}${adminCrossUrl.search}`)).status).toBe(200);
 
 			// Switching privacy mode to 0 or 2 immediately revokes already-minted admin cross-user capability on private mail.
-			currentMode = 0;
+			await switchMode(0);
 			expect((await SELF.fetch(`https://example.com${adminCrossUrl.pathname}${adminCrossUrl.search}`)).status).toBe(404);
-			currentMode = 2;
+			await switchMode(2);
 			expect((await SELF.fetch(`https://example.com${adminCrossUrl.pathname}${adminCrossUrl.search}`)).status).toBe(404);
 			const unassignedUrl = new URL(mode0Batch.data.urls[unassignedKey], 'https://example.com');
 			expect((await SELF.fetch(`https://example.com${unassignedUrl.pathname}${unassignedUrl.search}`)).status).toBe(404);
 
-			// Back in Mode 1, rotating admin auth_version or banning admin revokes admin cross-user capability while owner's own URL stays valid.
-			currentMode = 1;
-			expect((await SELF.fetch(`https://example.com${adminCrossUrl.pathname}${adminCrossUrl.search}`)).status).toBe(200);
+			// Switching back to Mode 1 bumps privacy epoch so prior Mode 1 URL stays revoked; newly minted Mode 1 URL revokes on auth_version bump.
+			await switchMode(1);
+			expect((await SELF.fetch(`https://example.com${adminCrossUrl.pathname}${adminCrossUrl.search}`)).status).toBe(404);
+			const freshMode1Res = await SELF.fetch(`https://example.com/api/oss-url/${privateKey}`, { headers: { Authorization: adminToken } });
+			expect(freshMode1Res.status).toBe(200);
+			const freshAdminCrossUrl = new URL((await freshMode1Res.json()).data.url, 'https://example.com');
+			expect((await SELF.fetch(`https://example.com${freshAdminCrossUrl.pathname}${freshAdminCrossUrl.search}`)).status).toBe(200);
 			const user3OwnUrl = new URL(await buildSignedObjectUrl({ env }, privateKey, { userId: 3, ttlSeconds: 300 }), 'https://example.com');
 			await env.db.prepare('UPDATE user SET auth_version = 6 WHERE user_id = 1').run();
-			expect((await SELF.fetch(`https://example.com${adminCrossUrl.pathname}${adminCrossUrl.search}`)).status).toBe(404);
+			expect((await SELF.fetch(`https://example.com${freshAdminCrossUrl.pathname}${freshAdminCrossUrl.search}`)).status).toBe(404);
 			expect((await SELF.fetch(`https://example.com${user3OwnUrl.pathname}${user3OwnUrl.search}`)).status).toBe(200);
 		} finally {
 			await env.db.prepare('DELETE FROM email WHERE email_id IN (301, 302, 303, 304)').run();
