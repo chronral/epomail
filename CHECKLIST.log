@@ -1,3 +1,18 @@
+### RC-FINAL-20261202 双仓库最终收口审计、管理员附件隐私撤销加固与 S3 探针预算闭环 (2026-12-02)
+*   **上线门禁警示**: **⚠️ 维持 NO-GO（`BLOCKED_MANUAL` · `BLOCKED_SECURITY` · `BLOCKED_WASM_PROVENANCE` · `BLOCKED_CI` · `REQUIRES_STAGING_REAL` · `REQUIRES_PHYSICAL_DEVICE`）** — 待负责人完成历史凭据人工吊销/轮换签署、补齐 WASM 源码构建闭环、配置受保护 `release/staging-20261201` 独立审批及真实云端 Staging 验收。
+*   **关联提交 (Git Commit)**: 业务修复与测试验证提交 `e410b65893d0cb9bca47af0769729935ac5c64be` (Short: `e410b65`)，基线 `83faaa60cc75a996f2a5e4281bf6fff856313e8e` (Short: `83faaa6`)
+*   **部署环境 (Deployment)**: `本地隔离全真栈 / 冻结候选归档预检（未触碰生产或真实云端 Staging）`
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] S0 双仓库收口核验：实证 `staging/rc-clean-20261201-v2` 无损继承 `origin/master`（ahead 39, behind 0）与 `chronral/codex/fix/prepush-staging-20261130`（ahead 9, behind 0），使用独立 worktree 保护原工作目录。
+    - [x] S3.1 P0 管理员附件隐私模式与会话撤销闭环（AUD-01）：在签发（`/api/oss-url/*`、`/api/oss-url/batch`）与读取（`/oss/attachments/*`）双边界强制执行 `allMailMode`（模式 2 拒绝跨用户/无归属访问，模式 0 仅放行垃圾/已删/无主邮件），并通过域分离 `epomail-object-v2-admin` 绑定管理员 `aid` 与 `auth_version`，确保管理员封禁、版本轮换或隐私模式收紧后立即失效，自持邮箱读取不受影响。
+    - [x] S2.6 P1 S3 探针端到端超时预算闭环（AUD-02）：补齐 `PUT /my/storage` 前端 65s 超时，并将 `assertSafePublicUrl` 的 DoH `A`/`AAAA` 改为并发解析（`<=3s`），确保四步 S3 探针 + cleanup 最坏耗时（`<=63s`）严格收敛于 65s 内。
+    - [x] S1 / S2.7 / S8 深度审计归档：识别本地 `.git/refs/replace` 对 Gitleaks 的遮蔽效应并还原真实 12 条历史命中分类，完成 `pbkdf2-sha256.wasm` 全指令静态审计并标记 `WASM_PROVENANCE_BLOCKED`，同步 `doc/PRELAUNCH-SECURITY.md` CSP 描述，完整报告归档于 `doc/release/RC-FINAL-AUDIT-2026-12-02.md`。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] 本地构建与双路径确定性归档核验：`temp_login_ui`（2.44s）、`mail-vue`（14.80s）构建及双独立 worktree `package-candidate.mjs` 字节一致（`sha256:275b07991658789c95299f479f0fbabb5055f6ec2dc23dc258cf31e02259f425`），Staging `--no-bundle --dry-run` 通过
+    - [x] 自动化测试套件：Worker 69 文件 `939/939`、Node/前端/契约 `202/202`、PBKDF2 兼容 `43/43 + 7/7`、登录单测 `36/36`、六语门禁全绿、三子项 `pnpm audit --prod --audit-level=high` 零漏洞
+    - [x] 浏览器全真栈实测：`oauth-bind-login-ui-e2e.mjs` `17/17`、`fullstack-smoke.mjs` `24/24`、`privacy-fullstack.mjs` `11/11`、`fullstack-browser-e2e.mjs` `47/47` 及 5 项浏览器专项全绿
+    - [x] 零假数据残留：隔离测试进程、临时 D1/KV 及本地临时构建目录全部物理清理
+
 ### 受控 Staging 候选分支无损同步与 PR #5 评审收口 (`staging/rc-clean-20261201-v2`, 2026-12-01)
 *   **上线门禁警示**: **⚠️ 含待吊销历史凭据，禁止上线**（CI 同版 Gitleaks `v8.24.3` 全历史扫描命中既有历史基线 12 项，含 `a2217fd`/`9554b59` 历史第三方 Mailjet API 凭据对 `sha256:ed306a6a65652b9d` / `sha256:f7a38c85167092c2` 及 `2bbb582`/`2136d54` 历史环境密钥 `sha256:6177b460bbd55876`；按规范保留现状、未做豁免绕过，待负责人完成人工吊销轮换与 `credential-retirement` 签署）。
 *   **关联提交 (Git Commit)**:

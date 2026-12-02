@@ -1,3 +1,21 @@
+### 发布候选双仓库收口、PR #5 七项复审、隐私撤销契约与供应链专项审计 (`RC-FINAL-20261202`, 2026-12-02)
+*   **关联提交 (Git Commit)**: 业务修复与被测提交 `e410b65893d0cb9bca47af0769729935ac5c64be` (Short: `e410b65`)，基线 `83faaa60cc75a996f2a5e4281bf6fff856313e8e` (Short: `83faaa6`)
+*   **专项文档索引 (Detailed Doc)**: `doc/release/RC-FINAL-AUDIT-2026-12-02.md`
+*   **体检/审计范围与方法 (Scope & Methodology)**:
+    1. 范围与环境：双公开仓库（`shijianus/epomail` 唯一权威仓 + `chronral/epomail` 只读参考仓）全分支/标签/PR/分支保护实查、PR #5 全部 7 个 Devin 审查线程源码级逐条核对、PBKDF2 WASM 二进制全指令反汇编审计、本地隔离全真栈（D1/KV/Chromium 桌面 1440 与移动 320/375/390）及双独立 worktree 确定性候选归档验证。
+    2. 工具与脚本：官方校验和核验的 Gitleaks `v8.24.3`（`GIT_NO_REPLACE_OBJECTS=1` 消除本地 `refs/replace` 遮蔽）、`secret-scan.mjs`、六语静态三件套 + 登录词条门禁、Vitest `workerd` 69 文件套件、Playwright 全栈回归与 `package-candidate.mjs`。
+*   **核心发现与缺陷矩阵 (Key Findings & Matrix)**:
+    - **[P0·阻塞/安全]**: **AUD-01（已于 `e410b65` 修复）** — `r2-api.js` 与 `object-serve-service.js` 在管理员访问非自持附件（`uid>0` 他人附件与 `uid=0` 无归属附件）时未强制执行 `allMailMode`（模式 `2` 零访问、模式 `0` 普通邮件隐私保护），且跨用户 `uid>0` 管理员链接未绑定 `aid`+`av`，导致管理员 `auth_version` 轮换/封禁或切换隐私模式后旧链接未即时失效。
+    - **[P1·重要/体验与门禁]**:
+        1. **AUD-02（已于 `e410b65` 修复）** — 用户保存 BYO 存储 `PUT /my/storage` 后端执行完整 S3 五步探针却仍沿用前端 15s 默认超时，且 `assertSafePublicUrl` 串行查询 `A`+`AAAA`（6s）叠加四步 S3（60s）最坏达 66s > 65s。
+        2. **AUD-03（`BLOCKED_MANUAL` / `BLOCKED_SECURITY`）** — 无 `refs/replace` 的真实检出下 Gitleaks `v8.24.3 --all` 在两仓一致命中 12 条历史记录（6 条合成测试假值 + 6 条待负责人签署吊销/轮换确认的历史 Mailjet 与初始 Wrangler 密钥），未获人工签署前严禁修改 `.gitleaksignore`。
+        3. **AUD-04（`WASM_PROVENANCE_BLOCKED`）** — `pbkdf2-sha256.wasm`（8,096B）经指令级审计确认零宿主导入、固定 64KiB 内存且通过全部密码学测试向量，但仓库无原始源码与确定性编译脚本，未闭环前阻断公开 Beta。
+        4. **治理与真实验收前置阻断** — 仓库当前仅 `shijianus` 单一协作者，无第二名独立人类审批者（`BLOCKED_MANUAL_APPROVAL`）；受保护 `release/staging-20261201` push CI（`BLOCKED_CI`）、真实云端 Staging E01–E10（`REQUIRES_STAGING_REAL`）与 iPhone 真机 Safari（`REQUIRES_PHYSICAL_DEVICE`）待前置门禁解锁后执行。
+    - **[P2·次要/架构与文档]**: **AUD-05** 内联 `data:image/*` 转 CID 仍使用内容寻址键，建议后续演进为不可变每任务键并持久化 `storage_locator`；**AUD-06（已于 `e410b65` 修复）** 同步 `doc/PRELAUNCH-SECURITY.md` 中 `script-src` 描述。
+*   **治理修复与回归结果 (Fixes & Verification)**:
+    - 先以负向单测复现 AUD-01/AUD-02 失败，最小化修复后通过 Worker `939/939`、Node/契约 `202/202`、登录 `36/36` + 浏览器 `17/17`、双路径候选归档字节一致（`275b0799...`）、Staging `--no-bundle --dry-run`、全真栈 Smoke `24/24`、隐私 `11/11` 与 Chromium `47/47 + 5/5`，零假数据残留。
+    - 总体晋级判定维持严格 **`NO-GO`**，按报告第 8 节四步最小人工门禁顺序推进。
+
 ### Worker S3 XML 与历史密钥门禁复核 (2026-12-01)
 
 * 关联提交 `b45d70a3fe8c313123544b37e37e6f83f5999845`。实际 AWS SDK 在本地 workerd 的混合 HTTP 200 XML 响应上报 DOMParser 缺失；锁定同版本 SDK 的无 DOM 解析器后，逐项错误被正确返回。7 项 S3 专项通过，真实供应商待验。
