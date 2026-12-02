@@ -388,7 +388,7 @@ describe('Object ownership and capability signing', () => {
 		const prepared = await attService.toImageUrlHtml({ env }, quotedHtml, 2);
 		expect(prepared.imageDataList).toHaveLength(1);
 		expect(prepared.imageDataList[0].mimeType).toBe('image/bmp');
-		expect(prepared.imageDataList[0].key).toMatch(/^attachments\/[0-9a-f]+\.bmp$/);
+		expect(prepared.imageDataList[0].key).toMatch(/^attachments\/inline-[0-9a-f]{32}-[0-9a-f]+\.bmp$/);
 		expect(prepared.html).toContain(`src="cid:${prepared.imageDataList[0].contentId}"`);
 	});
 

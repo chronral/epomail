@@ -16,7 +16,7 @@ import { buildSignedObjectUrl } from '../utils/object-token';
 
 import storageQuotaService from './storage-quota-service';
 import { getMailDb } from '../utils/db-accessor';
-import { ensureObjectDeletionQueue } from '../utils/mail-reliability-schema.js';
+import { ensureObjectDeletionQueue, REQUEUE_DELETION_ON_CONFLICT_SQL } from '../utils/mail-reliability-schema.js';
 import { normalizeObjectKey } from '../utils/object-key-utils';
 import { buildBoundedInserts, prepareMailQuery } from '../utils/mail-pipeline.js';
 
@@ -221,7 +221,8 @@ const attService = {
 				const file = fileUtils.base64ToFile(src);
 				const buff = await file.arrayBuffer();
 				const cid = uuidv4().replace(/-/g, '');
-				const key = constant.ATTACHMENT_PREFIX + await fileUtils.getBuffHash(buff) + fileUtils.getExtFileName(file.name);
+				const uniqueToken = uuidv4().replace(/-/g, '');
+				const key = `${constant.ATTACHMENT_PREFIX}inline-${uniqueToken}-${await fileUtils.getBuffHash(buff)}${fileUtils.getExtFileName(file.name)}`;
 
 				img.setAttribute('src', 'cid:' + cid);
 
@@ -325,7 +326,8 @@ const attService = {
 				throw new BizError(sizeCheck.reason);
 			}
 
-			att.key = constant.ATTACHMENT_PREFIX + await fileUtils.getBuffHash(att.buff) + fileUtils.getExtFileName(att.filename);
+			const uniqueToken = uuidv4().replace(/-/g, '');
+			att.key = `${constant.ATTACHMENT_PREFIX}send-${uniqueToken}-${await fileUtils.getBuffHash(att.buff)}${fileUtils.getExtFileName(att.filename)}`;
 			totalBytes += att.buff.length;
 			prepared.push(att);
 		}
@@ -484,8 +486,9 @@ const attService = {
 				entries.push({ key, userId: owner });
 				statements.push(
 					mailDb.prepare(`
-						INSERT OR IGNORE INTO object_deletion_queue (object_key, user_id, next_retry_at)
+						INSERT INTO object_deletion_queue (object_key, user_id, next_retry_at)
 						VALUES (?, ?, CURRENT_TIMESTAMP)
+						${REQUEUE_DELETION_ON_CONFLICT_SQL}
 					`).bind(key, owner)
 				);
 			}
@@ -546,9 +549,8 @@ const attService = {
 			const key = normalizeObjectKey(row.object_key);
 			const owner = queueOwner(row.user_id);
 
-			// Inbound staging writes the object before its attachment metadata is
-			// committed. A stale queue row from an earlier failed attempt must not
-			// delete the re-uploaded object between PUT and completeInboundReceive.
+			// Inbound and outbound staging write the object before attachment metadata
+			// commits. Active claims/tasks must fence deletions of those keys.
 			const inboundClaim = key?.match(/^attachments\/([a-f0-9]{64})-/i);
 			if (inboundClaim) {
 				const active = await mailDb.prepare(`SELECT 1 AS present FROM mail_receive_claim
@@ -557,6 +559,41 @@ const attService = {
 				if (active) {
 					skipped++;
 					continue;
+				}
+			} else {
+				const outboundMatch = key?.match(/^attachments\/out-([a-z0-9-]+?)--/i);
+				try {
+					if (outboundMatch) {
+						const activeOutbound = await mailDb.prepare(`
+							SELECT 1 AS present FROM mail_outbound_task
+							WHERE task_id = ? AND state IN ('PREPARED','SENDING','UNKNOWN')
+							LIMIT 1
+						`).bind(outboundMatch[1]).first();
+						if (activeOutbound) {
+							skipped++;
+							continue;
+						}
+					} else if (owner > 0 && !/^attachments\/(?:inline|send)-[a-f0-9]{32}-/i.test(key || '')) {
+						const activeLegacyOutbound = await mailDb.prepare(`
+							SELECT 1 AS present FROM mail_outbound_task
+							WHERE user_id = ?
+								AND email_id IS NULL
+								AND (
+									state = 'UNKNOWN'
+									OR (state IN ('PREPARED','SENDING') AND lease_until > unixepoch())
+								)
+							LIMIT 1
+						`).bind(owner).first();
+						if (activeLegacyOutbound) {
+							skipped++;
+							continue;
+						}
+					}
+				} catch (e) {
+					if (!/no such table:\s*mail_outbound_task/i.test(String(e?.message || e || ''))) {
+						skipped++;
+						continue;
+					}
 				}
 			}
 
@@ -667,10 +704,24 @@ const attService = {
 			seen.add(dedupe);
 
 			try {
-				const ref = await mailDb.prepare(
-					`SELECT 1 AS present FROM attachments WHERE key = ? LIMIT 1`
-				).bind(key).first();
-				if (ref) continue;
+				const storage = await r2Service.resolveStorage(c, owner > 0 ? owner : null, { forDeletion: true });
+				if (storage.type === 'USER_S3') {
+					const ref = await mailDb.prepare(
+						`SELECT 1 AS present FROM attachments WHERE key = ? AND user_id = ? LIMIT 1`
+					).bind(key, owner).first();
+					if (ref) continue;
+					const other = await mailDb.prepare(
+						`SELECT 1 AS present FROM attachments WHERE key = ? AND user_id != ? LIMIT 1`
+					).bind(key, owner).first();
+					if (other) {
+						throw new Error('BYO object has ambiguous cross-owner references; review required');
+					}
+				} else {
+					const ref = await mailDb.prepare(
+						`SELECT 1 AS present FROM attachments WHERE key = ? LIMIT 1`
+					).bind(key).first();
+					if (ref) continue;
+				}
 			} catch (e) {
 				console.warn('[storage-compensation] reference check failed; deferring delete:', key, e.message);
 				await this.enqueueObjectDeletions(c, [{ key, userId: owner }]);
@@ -701,8 +752,9 @@ const attService = {
 			seen.add(dedupe);
 			statements.push(
 				mailDb.prepare(`
-					INSERT OR IGNORE INTO object_deletion_queue (object_key, user_id, next_retry_at)
+					INSERT INTO object_deletion_queue (object_key, user_id, next_retry_at)
 					VALUES (?, ?, CURRENT_TIMESTAMP)
+					${REQUEUE_DELETION_ON_CONFLICT_SQL}
 				`).bind(key, owner)
 			);
 		}

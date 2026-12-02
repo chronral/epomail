@@ -1,6 +1,23 @@
 import { ensureSendQuotaPeriods } from './send-quota-period.js';
 import { getMailDb, getUserDb } from './db-accessor.js';
 
+export const REQUEUE_DELETION_ON_CONFLICT_SQL = `ON CONFLICT(object_key, user_id) DO UPDATE SET status = 'pending', attempts = 0,
+	last_error = NULL,
+	lease_token = CASE
+		WHEN object_deletion_queue.status = 'pending'
+			AND object_deletion_queue.lease_token IS NOT NULL
+			AND object_deletion_queue.next_retry_at > CURRENT_TIMESTAMP
+		THEN 'requeued'
+		ELSE NULL
+	END,
+	next_retry_at = CASE
+		WHEN object_deletion_queue.status = 'pending'
+			AND object_deletion_queue.lease_token IS NOT NULL
+			AND object_deletion_queue.next_retry_at > CURRENT_TIMESTAMP
+		THEN object_deletion_queue.next_retry_at
+		ELSE CURRENT_TIMESTAMP
+	END`;
+
 export async function ensureObjectDeletionQueue(db) {
 	await db.prepare(`CREATE TABLE IF NOT EXISTS object_deletion_queue (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,

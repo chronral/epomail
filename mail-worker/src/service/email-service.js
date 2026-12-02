@@ -1233,11 +1233,16 @@ const emailService = {
 					key: item.key || '', type: index < imageDataList.length ? attConst.type.EMBED : attConst.type.ATT,
 					contentId: index < imageDataList.length ? archive.imageRows[index].contentId : null }));
 				for (const item of sourceAttachments) {
-					if (!item.key) item.key = 'attachments/' + await fileUtils.getBuffHash(item.content) + fileUtils.getExtFileName(item.filename);
+					if (!item.key) {
+						const uniqueToken = crypto.randomUUID().replace(/-/g, '');
+						item.key = `attachments/out-${task.task_id}--${uniqueToken}-${await fileUtils.getBuffHash(item.content)}${fileUtils.getExtFileName(item.filename)}`;
+					}
 				}
 				for (const item of sourceAttachments) {
-					await mailDb.prepare(`INSERT OR IGNORE INTO object_deletion_queue(object_key,user_id,next_retry_at)
-						VALUES (?,?,datetime('now','+1 hour'))`).bind(item.key, userId).run();
+					await mailDb.prepare(`INSERT INTO object_deletion_queue(object_key,user_id,next_retry_at)
+						VALUES (?,?,datetime('now','+1 hour'))
+						ON CONFLICT(object_key,user_id) DO UPDATE SET status='pending',attempts=0,last_error=NULL,lease_token=NULL,next_retry_at=datetime('now','+1 hour')`)
+						.bind(item.key, userId).run();
 				}
 				staged = await attService.stageInboundAtt(c, sourceAttachments);
 				const assertion = guard();

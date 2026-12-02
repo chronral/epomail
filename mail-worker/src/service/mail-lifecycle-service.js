@@ -4,6 +4,7 @@ import { emailConst } from '../const/entity-const.js';
 import emailCryptoUtils from '../utils/email-crypto-utils.js';
 import settingService from './setting-service.js';
 import BizError from '../error/biz-error.js';
+import { REQUEUE_DELETION_ON_CONFLICT_SQL } from '../utils/mail-reliability-schema.js';
 
 export const MAIL_LIFECYCLE_LIMITS = Object.freeze({
 	requestIds: 500,
@@ -164,22 +165,7 @@ function isSnapshotConflict(error) {
 	return false;
 }
 
-const REQUEUE_DELETION_ON_CONFLICT_SQL = `ON CONFLICT(object_key, user_id) DO UPDATE SET status = 'pending', attempts = 0,
-	last_error = NULL,
-	lease_token = CASE
-		WHEN object_deletion_queue.status = 'pending'
-			AND object_deletion_queue.lease_token IS NOT NULL
-			AND object_deletion_queue.next_retry_at > CURRENT_TIMESTAMP
-		THEN 'requeued'
-		ELSE NULL
-	END,
-	next_retry_at = CASE
-		WHEN object_deletion_queue.status = 'pending'
-			AND object_deletion_queue.lease_token IS NOT NULL
-			AND object_deletion_queue.next_retry_at > CURRENT_TIMESTAMP
-		THEN object_deletion_queue.next_retry_at
-		ELSE CURRENT_TIMESTAMP
-	END`;
+// Deletion requeue upsert SQL is imported from mail-reliability-schema.js.
 
 async function deleteSnapshotBatch(c, rows, extra) {
 	const db = getMailDb(c);
