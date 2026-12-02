@@ -1,3 +1,21 @@
+### EpoMail RC-FINAL-V3 安全收口、确定性 RustCrypto WASM 与对象竞争闭环审计 (`CODE_SHA: 15fb18f`, 2026-12-02)
+*   **关联提交 (Git Commit)**:
+    - 代码与候选产物基线 (`CODE_SHA`): `15fb18f6b133ee7d0dcf56a810aef4c5ccee01b9` (Short: `15fb18f`，含 S1 `0454420`、S2 `2af7ce8`、S3 `7cdea39`、S4 `15fb18f` 四笔独立提交)
+    - 本轮入口基线 (`BASE_SHA`): `0ff459330e90fd81203e912005150c77ab08028b` (Short: `0ff4593`)
+*   **专项文档索引 (Detailed Doc)**: `doc/release/RC-FINAL-V3-2026-12-02.md`
+*   **体检/审计范围与方法 (Scope & Methodology)**:
+    1. 范围与环境：独立隔离 worktree（`staging/rc-clean-20261201-v2`，原开发目录 `/home/shijian/projects/epocanvas-mail` `@4fff19c` 零修改）、Rust `1.96.0` 离线确定性 `wasm32-unknown-unknown` 工具链、Vitest `workerd` 71 文件全集、Playwright Chromium、双独立 worktree 候选归档及 `EPOMAIL_CANDIDATE_DIR` 全真栈。
+    2. 工具与脚本：SHA-256 核验版 Gitleaks `v8.24.3`（`GIT_NO_REPLACE_OBJECTS=1`）、`scripts/build-pbkdf2-wasm.mjs --check`、六语静态门禁三件套、`pnpm audit --prod --audit-level=high` 与 `package-candidate.mjs`。
+*   **核心发现与缺陷矩阵 (Key Findings & Matrix)**:
+    - **[P0·阻塞/安全 — 已闭环于 `0454420`]**: **S1 (`AUTH-PRIVACY-FINAL`)** — 先以 6 项负向用例实证复现 `Number(undefined) -> NaN` Fail-open、`status=4` (`COMPLAINED`) 误作 `NOONE` (`7`)、过期 KV 覆盖 D1 模式 2、管理员单会话退出不撤销附件链接、`1->2->1` 权限复活及 `v=2` 遗留；已落地 `privacy-mode.js` 严格解析与 `USER_DB` 权威读取、统一 `INNER JOIN` + 非 `SAVING` 契约、`v=3` 会话摘要 `st` + `allMailPrivacyEpoch` 绑定与即时全量淘汰 `v=1/v=2`。
+    - **[P1·供应链与并发数据完整性 — 已闭环于 `2af7ce8` / `7cdea39` / `15fb18f`]**:
+        1. **S2 (`WASM-REPRODUCIBLE`)**：以无导入 `#![no_std]` RustCrypto `sha2 = "=0.10.9"`（`rustc 1.96.0`, `24,383 B`, `sha256: 25ade2f6...`）替换无源码 8,096B WASM；实现全 64 KiB 静态+栈帧双零化并通过两目录字节确定性比对与 CI 门禁接入；210k 实测 `p50=110.48ms` 优于原基线。
+        2. **S3 (`OBJECT-FENCING`)**：先行屏障暂停复现 `toImageUrlHtml` / `saveSendAtt` 内容寻址并发删传竞争；改用 `inline-<uuid>-`、`send-<uuid>-`、`out-<taskId>--<uuid>-` 不可变键，统一冲突重入队 SQL 并补齐活跃出信围栏与 BYO 跨属主拒绝。
+        3. **S4（S3 探针预算、SSRF 与 UI 恢复）**：为 `testConnection` 增加累积预算、清理预留及 `GetObject` 流式体强制中止；`url-utils.js` 拦截 `>=224` IPv4 / `ff00::/8` IPv6 / 非标准十进制字面量；`data-setting` 保存超时后向服务端对账 BYO 状态。
+    - **[P1·人工发布阻断]**: 维持 **`NO-GO`（Production / Public Beta）** 与 **`GO (Controlled Staging Candidate)`** — `GIT_NO_REPLACE_OBJECTS=1` 下 Gitleaks `v8.24.3` 增量 `24870ad..15fb18f`（44 commits）0 泄漏（`exit 0`），全历史（1,052 commits）仍包含 12 条既有命中（含未豁免 `a2217fd`/`9554b59` Mailjet 与 `2bbb582`/`2136d54` Wrangler `jwt_secret`，`.gitleaksignore` 严禁擅改），另有单协作者无独立审批、受保护远端 CI 及真实云端 Staging / 真机待人工推进。
+*   **治理修复与回归结果 (Fixes & Verification)**:
+    - Worker 全量 **71/71 文件 `957/957`**、Node/契约 **`319/319` + `43/43`**、登录页 **typecheck + `36/36` + Playwright `17/17`**、四子项 `pnpm audit` 0 漏洞、两独立工作树归档逐字节一致（`sha256: 6d94b7c0...`）、Staging `--no-bundle --dry-run`、以及基于提取候选目录的 Smoke `24/24`、隐私 `11/11`、浏览器 `47/47 + 3/3` 全绿。
+
 ### 发布候选双仓库收口、PR #5 七项复审、隐私撤销契约与供应链专项审计 (`RC-FINAL-20261202`, 2026-12-02)
 *   **关联提交 (Git Commit)**: 业务修复与被测提交 `e410b65893d0cb9bca47af0769729935ac5c64be` (Short: `e410b65`)，基线 `83faaa60cc75a996f2a5e4281bf6fff856313e8e` (Short: `83faaa6`)
 *   **专项文档索引 (Detailed Doc)**: `doc/release/RC-FINAL-AUDIT-2026-12-02.md`

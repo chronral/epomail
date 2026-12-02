@@ -1,3 +1,22 @@
+### EpoMail RC-FINAL-V3 安全收口、确定性 WASM 与对象锁验收 (`staging/rc-clean-20261201-v2`, 2026-12-02)
+*   **上线门禁警示**: **受控 Staging 候选 `GO (Staging Candidate Ready)` / Public Beta 与 Production 维持严格 `NO-GO`**（待人工完成历史 Mailjet 与 `jwt_secret` 凭据吊销/轮换签退、第二位独立人工审批、受保护分支远端 CI 与真实云端 Staging E01–E10 / iPhone 真机实测）。
+*   **关联提交 (Git Commit)**:
+    - 代码与冻结产物提交 (`CODE_SHA`): `15fb18f6b133ee7d0dcf56a810aef4c5ccee01b9` (Short: `15fb18f`)
+    - S1–S4 分步提交: `0454420` (S1 隐私授权闭环) · `2af7ce8` (S2 确定性 WASM) · `7cdea39` (S3 对象竞争围栏) · `15fb18f` (S4 S3 探针预算与 SSRF)
+    - 入口基线 (`BASE_SHA`): `0ff459330e90fd81203e912005150c77ab08028b` (`0ff4593`)
+*   **部署环境 (Deployment)**: `本地隔离全真栈 / 双独立工作树冻结归档与 Staging --no-bundle --dry-run（未触碰真实云端 Staging 或生产）`
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] S1 (`AUTH-PRIVACY-FINAL`, `0454420`): 新增 `privacy-mode.js` Fail-Closed 严格解析与 `USER_DB` 权威读取；修正模式 0 `status=7 (NOONE)` 与 `INNER JOIN` + 非 `SAVING`；升级 `v=3` 能力签名绑定会话摘要 `st`/`sid` 与 `allMailPrivacyEpoch`，淘汰全部 `v=1/v=2` 链接，彻底阻断单会话登出越权与 `1->2->1` 权限复活。
+    - [x] S2 (`WASM-REPRODUCIBLE`, `2af7ce8`): 以可审计 `#![no_std]` RustCrypto `sha2 = "=0.10.9"`（锁定 `rustc 1.96.0`, `24,383 B`, `sha256: 25ade2f6...`）替换 8,096B 黑盒 WASM；接入 `scripts/build-pbkdf2-wasm.mjs --check` CI 门禁与线性内存+栈帧全零化；210k 实测 `p50=110.48ms`。
+    - [x] S3 (`OBJECT-FENCING`, `7cdea39`): 消除 `toImageUrlHtml` / `saveSendAtt` / `email-service.js` 内容寻址删传竞争；统一 `REQUEUE_DELETION_ON_CONFLICT_SQL`、`mail_outbound_task` 活跃围栏与 BYO 跨属主拒绝。
+    - [x] S4 (`15fb18f`): 落实 S3 探针累积预算、清理预留、`GetObject` 流式体即时销毁、`url-utils.js` 组播/保留/非规范 IP 字面量阻断、扫描取消传播及 BYO UI 超时对账恢复。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] Tier 0–1 静态与构建核验：六语三件套（3,306×6 / 1,950×6，0 缺失/0 硬编码）、WASM 确定性 `--check`、`secret-scan` 1,539 文件 0 泄漏、`build-prod.mjs` 与 Wrangler `staging` / `production` `--dry-run`（`6202.46 KiB`, 443 assets）全过
+    - [x] Tier 2 全量套件：Worker Vitest **71/71 文件 `957/957`** 通过、Node/契约 **`319/319` + `43/43`**、登录 UI `typecheck` + **`36/36`** + Playwright **`17/17`**、四工作区 `pnpm audit` 零高危漏洞
+    - [x] Tier 3 候选冻结：双独立 worktree 生成同字节归档 `sha256: 6d94b7c0a1d286dd53fe525986e20d319363edddb2909a3b8ee57e3bef203866`，解压后 Staging `--no-bundle --dry-run` 与 `cmp bundle/index.js` 通过
+    - [x] Tier 4–5 全真栈实测与清理：`EPOMAIL_CANDIDATE_DIR` 上 Smoke `24/24`、隐私 `11/11`、浏览器 `47/47 + 3/3`、通知与全局弹窗全绿；临时工作树、进程与测试数据物理清零
+    - [x] S5 Gitleaks `v8.24.3`：增量 `24870ad..15fb18f`（44 commits）0 泄漏（`exit 0`）；全历史 1,052 commits 保留既有 12 条（未改 `.gitleaksignore`）
+
 ### RC-FINAL-20261202 双仓库最终收口审计、管理员附件隐私撤销加固与 S3 探针预算闭环 (2026-12-02)
 *   **上线门禁警示**: **⚠️ 维持 NO-GO（`BLOCKED_MANUAL` · `BLOCKED_SECURITY` · `BLOCKED_WASM_PROVENANCE` · `BLOCKED_CI` · `REQUIRES_STAGING_REAL` · `REQUIRES_PHYSICAL_DEVICE`）** — 待负责人完成历史凭据人工吊销/轮换签署、补齐 WASM 源码构建闭环、配置受保护 `release/staging-20261201` 独立审批及真实云端 Staging 验收。
 *   **关联提交 (Git Commit)**: 业务修复与测试验证提交 `e410b65893d0cb9bca47af0769729935ac5c64be` (Short: `e410b65`)，基线 `83faaa60cc75a996f2a5e4281bf6fff856313e8e` (Short: `83faaa6`)
