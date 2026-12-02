@@ -128,4 +128,26 @@ describe('external requests have deadlines through response bodies', () => {
 			expect(budgets).toEqual([15000]);
 		});
 	});
+
+	it('assertSafePublicUrl queries A and AAAA concurrently within one DoH deadline so S3 testConnection stays inside 65s', async () => {
+		const { assertSafePublicUrl } = await import('../src/utils/url-utils.js');
+		let active = 0;
+		let peakConcurrent = 0;
+		const seenTypes = [];
+		const result = await assertSafePublicUrl('https://s3.us-west-004.backblazeb2.com', {
+			timeoutMs: 3000,
+			fetchImpl: async (url, init) => {
+				expect(init?.signal).toBeInstanceOf(AbortSignal);
+				seenTypes.push(new URL(url).searchParams.get('type'));
+				active++;
+				peakConcurrent = Math.max(peakConcurrent, active);
+				await new Promise(resolve => setTimeout(resolve, 40));
+				active--;
+				return Response.json({ Answer: [{ data: '93.184.216.34' }] });
+			}
+		});
+		expect(result).toBe(true);
+		expect(seenTypes.sort()).toEqual(['A', 'AAAA']);
+		expect(peakConcurrent).toBe(2);
+	});
 });

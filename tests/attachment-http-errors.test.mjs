@@ -99,3 +99,27 @@ test('an HTTP 200 HTML page yields a generic localized error without logout or s
     assert.deepEqual(auth.logouts, []);
   } finally { messages.length = auth.logouts.length = 0; }
 });
+
+test('all S3 probe-triggering client requests (system test, user BYO test, user BYO save) use a 65s timeout budget', async () => {
+  const settingReq = await vite.ssrLoadModule('/src/request/setting.js');
+  const myReq = await vite.ssrLoadModule('/src/request/my.js');
+  const seenTimeouts = [];
+  const interceptorId = http.interceptors.request.use(config => {
+    seenTimeouts.push({ method: config.method, url: config.url, timeout: config.timeout });
+    return Promise.reject(Object.assign(new Error('intercepted'), { __CANCEL__: true }));
+  });
+  try {
+    await settingReq.testS3Setting({ bucket: 'b' }).catch(() => {});
+    await myReq.testUserStorage({ bucket: 'b' }).catch(() => {});
+    await myReq.updateUserStorage({ bucket: 'b' }).catch(() => {});
+    assert.deepEqual(seenTimeouts, [
+      { method: 'post', url: '/setting/s3/test', timeout: 65_000 },
+      { method: 'post', url: '/my/storage/test', timeout: 65_000 },
+      { method: 'put', url: '/my/storage', timeout: 65_000 }
+    ]);
+  } finally {
+    http.interceptors.request.eject(interceptorId);
+    messages.length = 0;
+    auth.logouts.length = 0;
+  }
+});

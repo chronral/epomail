@@ -38,13 +38,19 @@ app.get('/oss-url/*', async (c) => {
 	const admin = isAdminUser(c, user);
 
 	let ownerUserId = null;
+	let adminScoped = false;
 	if (key.startsWith('attachments/')) {
-		const owners = await attService.findOwnedKeyOwners(c, [key], admin ? null : userId);
-		if (!owners.has(key)) {
-			return c.json(result.fail('Object Not Found', 404), 404);
-		}
-		ownerUserId = owners.get(key);
-		if (!ownerUserId && !admin) {
+		const ownOwners = await attService.findOwnedKeyOwners(c, [key], userId);
+		if (ownOwners.has(key)) {
+			ownerUserId = userId;
+		} else if (admin) {
+			const adminOwners = await attService.findAdminAllowedKeyOwners(c, [key]);
+			if (!adminOwners.has(key)) {
+				return c.json(result.fail('Object Not Found', 404), 404);
+			}
+			ownerUserId = adminOwners.get(key) || 0;
+			adminScoped = true;
+		} else {
 			return c.json(result.fail('Object Not Found', 404), 404);
 		}
 	} else if (!isPublicStaticKey(key, userId)) {
@@ -55,9 +61,9 @@ app.get('/oss-url/*', async (c) => {
 		? await buildSignedObjectUrl(
 			c,
 			key,
-			ownerUserId
-				? { userId: ownerUserId, ttlSeconds: 300 }
-				: { userId: 0, adminUserId: userId, authVersion: authVersionOf(user), ttlSeconds: 300 }
+			adminScoped
+				? { userId: ownerUserId, adminUserId: userId, authVersion: authVersionOf(user), ttlSeconds: 300 }
+				: { userId: ownerUserId, ttlSeconds: 300 }
 		)
 		: await r2Service.getDownloadUrl(c, key, null, ownerUserId);
 	if (!downloadUrl) {
@@ -87,21 +93,27 @@ app.post('/oss-url/batch', async (c) => {
 	}
 	const uniqueKeys = requested.map(normalizeObjectKey).filter(Boolean);
 	const attachmentKeys = uniqueKeys.filter(key => key.startsWith('attachments/'));
-	const owners = await attService.findOwnedKeyOwners(c, attachmentKeys, admin ? null : userId);
+	const ownOwners = await attService.findOwnedKeyOwners(c, attachmentKeys, userId);
+	const adminLookupKeys = admin ? attachmentKeys.filter(key => !ownOwners.has(key)) : [];
+	const adminOwners = adminLookupKeys.length
+		? await attService.findAdminAllowedKeyOwners(c, adminLookupKeys)
+		: new Map();
 
 	const urls = {};
 	const outcomes = await Promise.allSettled(uniqueKeys.map(async (key) => {
 		if (key.startsWith('attachments/')) {
-			if (!owners.has(key)) return;
-			const ownerUserId = owners.get(key);
-			if (!ownerUserId && !admin) return;
-			urls[key] = await buildSignedObjectUrl(
-				c,
-				key,
-				ownerUserId
-					? { userId: ownerUserId, ttlSeconds: 3600 }
-					: { userId: 0, adminUserId: userId, authVersion: authVersionOf(user), ttlSeconds: 3600 }
-			);
+			if (ownOwners.has(key)) {
+				urls[key] = await buildSignedObjectUrl(c, key, { userId, ttlSeconds: 3600 });
+				return;
+			}
+			if (!admin || !adminOwners.has(key)) return;
+			const ownerUserId = adminOwners.get(key) || 0;
+			urls[key] = await buildSignedObjectUrl(c, key, {
+				userId: ownerUserId,
+				adminUserId: userId,
+				authVersion: authVersionOf(user),
+				ttlSeconds: 3600
+			});
 			return;
 		}
 		if (isPublicStaticKey(key, userId)) {

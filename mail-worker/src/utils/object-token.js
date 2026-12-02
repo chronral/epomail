@@ -31,8 +31,11 @@ async function importKey(c) {
 }
 
 function signedMessage(key, expiresAt, ownerUserId, adminUserId = null, authVersion = 0) {
-	if (!ownerUserId && Number.isSafeInteger(adminUserId) && adminUserId > 0) {
-		return `epomail-object-v2-unassigned\n${key}\n${expiresAt}\n${adminUserId}\n${authVersion}`;
+	if (Number.isSafeInteger(adminUserId) && adminUserId > 0) {
+		if (!ownerUserId) {
+			return `epomail-object-v2-unassigned\n${key}\n${expiresAt}\n${adminUserId}\n${authVersion}`;
+		}
+		return `epomail-object-v2-admin\n${key}\n${expiresAt}\n${ownerUserId}\n${adminUserId}\n${authVersion}`;
 	}
 	return `epomail-object-v2\n${key}\n${expiresAt}\n${ownerUserId || 0}`;
 }
@@ -52,7 +55,7 @@ export async function signObjectAccess(c, key, { ttlSeconds = DEFAULT_TTL_SECOND
 	const expiresAt = Math.floor(Date.now() / 1000) + clampTtl(ttlSeconds);
 	const ownerUserId = Number(userId) || 0;
 	const parsedAdminId = Number(adminUserId);
-	const normalizedAdminId = ownerUserId === 0 && Number.isSafeInteger(parsedAdminId) && parsedAdminId > 0 ? parsedAdminId : null;
+	const normalizedAdminId = Number.isSafeInteger(parsedAdminId) && parsedAdminId > 0 ? parsedAdminId : null;
 	const parsedAuthVersion = Number(authVersion);
 	const normalizedAuthVersion = Number.isSafeInteger(parsedAuthVersion) && parsedAuthVersion >= 0 ? parsedAuthVersion : 0;
 	const cryptoKey = await importKey(c);
@@ -101,9 +104,10 @@ export async function verifyObjectAccess(c, key, url) {
 
 		let adminUserId = null;
 		let authVersion = 0;
-		if (key.startsWith('attachments/') && uid === 0) {
+		const hasAdminParams = url?.searchParams?.has('aid') || url?.searchParams?.has('av');
+		if (key.startsWith('attachments/') && (uid === 0 || hasAdminParams)) {
 			// Historical ownerless v2 links lack an explicit administrator scope and
-			// remain rejected; unassigned All Mail reads bind aid + authVersion.
+			// remain rejected; administrative All Mail reads bind aid + authVersion.
 			const aidRaw = url?.searchParams?.get('aid');
 			const avRaw = url?.searchParams?.get('av');
 			if (!aidRaw || avRaw === null || avRaw === '') return null;
@@ -111,7 +115,7 @@ export async function verifyObjectAccess(c, key, url) {
 			authVersion = Number(avRaw);
 			if (!Number.isSafeInteger(adminUserId) || adminUserId <= 0) return null;
 			if (!Number.isSafeInteger(authVersion) || authVersion < 0) return null;
-		} else if (url?.searchParams?.has('aid') || url?.searchParams?.has('av')) {
+		} else if (hasAdminParams) {
 			return null;
 		}
 
@@ -129,7 +133,7 @@ export async function verifyObjectAccess(c, key, url) {
 			encoder.encode(signedMessage(key, exp, uid, adminUserId, authVersion))
 		);
 		if (!valid) return null;
-		return adminUserId ? { exp, userId: 0, adminUserId, authVersion } : { exp, userId: uid };
+		return adminUserId ? { exp, userId: uid, adminUserId, authVersion } : { exp, userId: uid };
 	} catch (_) {
 		return null;
 	}

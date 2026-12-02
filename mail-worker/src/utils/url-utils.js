@@ -134,18 +134,20 @@ export async function assertSafePublicUrl(urlStr, {
 	if (typeof fetchImpl !== 'function') return false;
 
 	let publicAnswer = false;
-	for (const type of ['A', 'AAAA']) {
-		let response;
+	const records = await Promise.all(['A', 'AAAA'].map(async (type) => {
 		try {
-			response = await fetchImpl(
+			const response = await fetchImpl(
 				`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(hostname)}&type=${type}`,
 				{ headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(timeoutMs) }
 			);
+			if (!response?.ok) return null;
+			return await response.json().catch(() => null);
 		} catch (_) {
-			continue;
+			return null;
 		}
-		if (!response?.ok) continue;
-		const data = await response.json().catch(() => null);
+	}));
+	for (const data of records) {
+		if (!data) continue;
 		for (const answer of data?.Answer || []) {
 			const value = String(answer?.data || '').trim().replace(/\.$/, '');
 			if (!value) continue;

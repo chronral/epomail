@@ -786,6 +786,60 @@ const attService = {
 	},
 
 	/**
+	 * Resolve attachment owners visible to an administrator under the active
+	 * All Mail privacy mode:
+	 * - mode 2 (Encrypted Mail Mode): no cross-user or unassigned All Mail access
+	 * - mode 0 (Privacy Mail Mode): only unassigned (user_id=0), spam, deleted or NOONE mail
+	 * - mode 1 (All Mail Mode): all existing attachment rows
+	 */
+	async findAdminAllowedKeyOwners(c, keys) {
+		const uniqueKeys = [...new Set((keys || []).filter(key => typeof key === 'string' && key))];
+		if (uniqueKeys.length === 0) return new Map();
+
+		const setting = await settingService.query(c).catch(() => ({}));
+		const mode = Number(setting?.allMailMode);
+		if (mode === 2) return new Map();
+		if (mode !== 0) return await this.findOwnedKeyOwners(c, uniqueKeys, null);
+
+		const mailDb = getMailDb(c);
+		const owners = new Map();
+		for (let i = 0; i < uniqueKeys.length; i += 90) {
+			const chunk = uniqueKeys.slice(i, i + 90);
+			const placeholders = chunk.map(() => '?').join(', ');
+			const res = await mailDb.prepare(`
+				SELECT a.key AS key, a.user_id AS userId
+				FROM attachments a
+				LEFT JOIN email e ON e.email_id = a.email_id
+				WHERE a.key IN (${placeholders})
+					AND (a.user_id = 0 OR e.is_spam = 1 OR e.is_del = 1 OR e.status = 4)
+				ORDER BY a.att_id ASC
+			`).bind(...chunk).all();
+			for (const row of res.results || []) {
+				if (!owners.has(row.key)) owners.set(row.key, Number(row.userId) || 0);
+			}
+		}
+		return owners;
+	},
+
+	async isAdminAllowedAttachmentRead(c, key, ownerUserId = 0) {
+		const setting = await settingService.query(c).catch(() => ({}));
+		const mode = Number(setting?.allMailMode);
+		if (mode === 2) return false;
+		if (mode === 0 && ownerUserId > 0) {
+			const row = await getMailDb(c).prepare(`
+				SELECT 1 AS allowed
+				FROM attachments a
+				INNER JOIN email e ON e.email_id = a.email_id
+				WHERE a.key = ? AND a.user_id = ?
+					AND (e.is_spam = 1 OR e.is_del = 1 OR e.status = 4)
+				LIMIT 1
+			`).bind(key, ownerUserId).first();
+			return Boolean(row);
+		}
+		return true;
+	},
+
+	/**
 	 * Replace {{domain}}attachments/<key> placeholders with short-lived signed
 	 * worker URLs. Only keys that belong to the mailbox owner are signed, so a
 	 * malicious message body cannot mint capabilities for someone else's file.

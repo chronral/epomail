@@ -150,7 +150,7 @@ export function getUserStorage() {
 }
 
 export function updateUserStorage(data) {
-    return http.put('/my/storage', data);
+    return http.put('/my/storage', data, { timeout: 65 * 1000 });
 }
 
 export function testUserStorage(data) {

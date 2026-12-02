@@ -1,4 +1,5 @@
 import r2Service from './r2-service';
+import attService from './att-service';
 import { normalizeObjectKey } from '../utils/object-key-utils';
 import { verifyObjectAccess } from '../utils/object-token';
 import { getUserDb, getMailDb } from '../utils/db-accessor.js';
@@ -25,6 +26,23 @@ export async function readObjectForRequest(c, key, url) {
 		const access = await verifyObjectAccess(c, safeKey, url);
 		if (!access) return null;
 		ownerUserId = access.userId || null;
+		if (access.adminUserId) {
+			const adminRow = await getUserDb(c).prepare(
+				'SELECT email, status, is_del, auth_version FROM user WHERE user_id = ? LIMIT 1'
+			).bind(access.adminUserId).first();
+			if (
+				!adminRow ||
+				Number(adminRow.status) !== 0 ||
+				Number(adminRow.is_del) !== 0 ||
+				authVersionOf(adminRow) !== access.authVersion ||
+				!isAdminUser(c, adminRow)
+			) {
+				return null;
+			}
+			if (!await attService.isAdminAllowedAttachmentRead(c, safeKey, ownerUserId || 0)) {
+				return null;
+			}
+		}
 		// A capability signed before a ban/deletion must not outlive the account
 		// state. This is the authoritative D1 check; KV token caches are not.
 		if (ownerUserId) {
@@ -42,18 +60,6 @@ export async function readObjectForRequest(c, key, url) {
 			}
 		} else {
 			if (!access.adminUserId) return null;
-			const adminRow = await getUserDb(c).prepare(
-				'SELECT email, status, is_del, auth_version FROM user WHERE user_id = ? LIMIT 1'
-			).bind(access.adminUserId).first();
-			if (
-				!adminRow ||
-				Number(adminRow.status) !== 0 ||
-				Number(adminRow.is_del) !== 0 ||
-				authVersionOf(adminRow) !== access.authVersion ||
-				!isAdminUser(c, adminRow)
-			) {
-				return null;
-			}
 			const attachment = await getMailDb(c).prepare(
 				'SELECT filename FROM attachments WHERE key = ? AND user_id = 0 LIMIT 1'
 			).bind(safeKey).first();

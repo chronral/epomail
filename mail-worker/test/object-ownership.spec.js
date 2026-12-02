@@ -351,4 +351,101 @@ describe('Object ownership and capability signing', () => {
 		expect(prepared.imageDataList[0].key).toMatch(/^attachments\/[0-9a-f]+\.bmp$/);
 		expect(prepared.html).toContain(`src="cid:${prepared.imageDataList[0].contentId}"`);
 	});
+
+	it('enforces allMailMode (0/1/2) and admin revocation on cross-user and unassigned attachment capabilities while keeping self-owned mail accessible', async () => {
+		const privateKey = 'attachments/private-inbox-u3.pdf';
+		const spamKey = 'attachments/spam-u3.pdf';
+		const unassignedKey = 'attachments/unassigned-mode.pdf';
+		const adminOwnKey = 'attachments/admin-own.pdf';
+		await env.db.prepare(`CREATE TABLE IF NOT EXISTS email (
+			email_id INTEGER PRIMARY KEY,
+			user_id INTEGER NOT NULL,
+			account_id INTEGER NOT NULL,
+			is_spam INTEGER NOT NULL DEFAULT 0,
+			is_del INTEGER NOT NULL DEFAULT 0,
+			status INTEGER NOT NULL DEFAULT 0
+		)`).run();
+		try {
+			await env.db.batch([
+				env.db.prepare('INSERT OR REPLACE INTO email (email_id, user_id, account_id, is_spam, is_del, status) VALUES (301, 3, 30, 0, 0, 0)'),
+				env.db.prepare('INSERT OR REPLACE INTO email (email_id, user_id, account_id, is_spam, is_del, status) VALUES (302, 3, 30, 1, 0, 0)'),
+				env.db.prepare('INSERT OR REPLACE INTO email (email_id, user_id, account_id, is_spam, is_del, status) VALUES (303, 0, 0, 0, 0, 4)'),
+				env.db.prepare('INSERT OR REPLACE INTO email (email_id, user_id, account_id, is_spam, is_del, status) VALUES (304, 1, 10, 0, 0, 0)'),
+				env.db.prepare('INSERT INTO attachments (user_id, email_id, account_id, key, filename, size, type) VALUES (3, 301, 30, ?, ?, 12, 0)').bind(privateKey, 'private.pdf'),
+				env.db.prepare('INSERT INTO attachments (user_id, email_id, account_id, key, filename, size, type) VALUES (3, 302, 30, ?, ?, 12, 0)').bind(spamKey, 'spam.pdf'),
+				env.db.prepare('INSERT INTO attachments (user_id, email_id, account_id, key, filename, size, type) VALUES (0, 303, 0, ?, ?, 12, 0)').bind(unassignedKey, 'unassigned.pdf'),
+				env.db.prepare('INSERT INTO attachments (user_id, email_id, account_id, key, filename, size, type) VALUES (1, 304, 10, ?, ?, 12, 0)').bind(adminOwnKey, 'admin-own.pdf')
+			]);
+			for (const [k, v] of [[privateKey, 'u3-private'], [spamKey, 'u3-spam'], [unassignedKey, 'u0-body'], [adminOwnKey, 'admin-self']]) {
+				await env.kv.put(k, v);
+			}
+			await env.db.prepare('INSERT OR REPLACE INTO user (user_id, email, type, is_del, status, auth_version) VALUES (1, ?, 1, 0, 0, 5)')
+				.bind('admin@example.com').run();
+			const adminToken = await jwtUtils.generateToken({ env }, { userId: 1, token: 'session-admin-mode', authVersion: 5 }, 3600);
+			await env.kv.put('auth-uid:1', JSON.stringify({
+				user: { userId: 1, email: 'admin@example.com', isDel: 0, status: 0, authVersion: 5, type: 1 },
+				tokens: ['session-admin-mode'],
+				refreshTime: new Date().toISOString()
+			}), { expirationTtl: 3600 });
+
+			let currentMode = 2;
+			settingService.query.mockImplementation(async () => ({
+				userByoStorage: 1, allMailMode: currentMode, r2Domain: '', bucket: '', endpoint: '', s3AccessKey: '', s3SecretKey: ''
+			}));
+
+			// Mode 2 (Encrypted Mail Mode): Admin cannot sign cross-user or unassigned keys, but CAN sign own mailbox key.
+			const mode2Batch = await (await SELF.fetch('https://example.com/api/oss-url/batch', {
+				method: 'POST',
+				headers: { Authorization: adminToken, 'Content-Type': 'application/json' },
+				body: JSON.stringify({ keys: [privateKey, spamKey, unassignedKey, adminOwnKey] })
+			})).json();
+			expect(Object.keys(mode2Batch.data.urls)).toEqual([adminOwnKey]);
+			expect(mode2Batch.data.unavailable.sort()).toEqual([privateKey, spamKey, unassignedKey].sort());
+			expect((await SELF.fetch(`https://example.com/api/oss-url/${privateKey}`, { headers: { Authorization: adminToken } })).status).toBe(404);
+			expect((await SELF.fetch(`https://example.com/api/oss-url/${unassignedKey}`, { headers: { Authorization: adminToken } })).status).toBe(404);
+
+			// Mode 0 (Privacy Mail Mode): Admin cannot sign ordinary private user mail, CAN sign spam/deleted/unassigned + own mail.
+			currentMode = 0;
+			const mode0Batch = await (await SELF.fetch('https://example.com/api/oss-url/batch', {
+				method: 'POST',
+				headers: { Authorization: adminToken, 'Content-Type': 'application/json' },
+				body: JSON.stringify({ keys: [privateKey, spamKey, unassignedKey, adminOwnKey] })
+			})).json();
+			expect(mode0Batch.data.urls[privateKey]).toBeUndefined();
+			expect(mode0Batch.data.unavailable).toEqual([privateKey]);
+			expect(mode0Batch.data.urls[spamKey]).toBeTruthy();
+			expect(mode0Batch.data.urls[unassignedKey]).toBeTruthy();
+			expect(mode0Batch.data.urls[adminOwnKey]).toBeTruthy();
+			expect((await SELF.fetch(`https://example.com/api/oss-url/${privateKey}`, { headers: { Authorization: adminToken } })).status).toBe(404);
+
+			// Mode 1 (All Mail Mode): Admin can sign private user mail, bound to admin identity + auth_version.
+			currentMode = 1;
+			const mode1Res = await SELF.fetch(`https://example.com/api/oss-url/${privateKey}`, { headers: { Authorization: adminToken } });
+			expect(mode1Res.status).toBe(200);
+			const adminCrossUrl = new URL((await mode1Res.json()).data.url, 'https://example.com');
+			expect(adminCrossUrl.searchParams.get('uid')).toBe('3');
+			expect(adminCrossUrl.searchParams.get('aid')).toBe('1');
+			expect(adminCrossUrl.searchParams.get('av')).toBe('5');
+			expect((await SELF.fetch(`https://example.com${adminCrossUrl.pathname}${adminCrossUrl.search}`)).status).toBe(200);
+
+			// Switching privacy mode to 0 or 2 immediately revokes already-minted admin cross-user capability on private mail.
+			currentMode = 0;
+			expect((await SELF.fetch(`https://example.com${adminCrossUrl.pathname}${adminCrossUrl.search}`)).status).toBe(404);
+			currentMode = 2;
+			expect((await SELF.fetch(`https://example.com${adminCrossUrl.pathname}${adminCrossUrl.search}`)).status).toBe(404);
+			const unassignedUrl = new URL(mode0Batch.data.urls[unassignedKey], 'https://example.com');
+			expect((await SELF.fetch(`https://example.com${unassignedUrl.pathname}${unassignedUrl.search}`)).status).toBe(404);
+
+			// Back in Mode 1, rotating admin auth_version or banning admin revokes admin cross-user capability while owner's own URL stays valid.
+			currentMode = 1;
+			expect((await SELF.fetch(`https://example.com${adminCrossUrl.pathname}${adminCrossUrl.search}`)).status).toBe(200);
+			const user3OwnUrl = new URL(await buildSignedObjectUrl({ env }, privateKey, { userId: 3, ttlSeconds: 300 }), 'https://example.com');
+			await env.db.prepare('UPDATE user SET auth_version = 6 WHERE user_id = 1').run();
+			expect((await SELF.fetch(`https://example.com${adminCrossUrl.pathname}${adminCrossUrl.search}`)).status).toBe(404);
+			expect((await SELF.fetch(`https://example.com${user3OwnUrl.pathname}${user3OwnUrl.search}`)).status).toBe(200);
+		} finally {
+			await env.db.prepare('DELETE FROM email WHERE email_id IN (301, 302, 303, 304)').run();
+			for (const k of [privateKey, spamKey, unassignedKey, adminOwnKey]) await env.kv.delete(k);
+		}
+	});
 });
