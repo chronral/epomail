@@ -220,6 +220,12 @@ jobs:
       - name: Worker dependency security audit
         run: pnpm --dir mail-worker audit --registry=https://registry.npmjs.org --prod --audit-level=high
 
+      - name: Setup pinned Rust toolchain for PBKDF2 WASM verification
+        run: rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+
+      - name: Verify reproducible PBKDF2 WASM build
+        run: node scripts/build-pbkdf2-wasm.mjs --check --allow-online
+
       - name: Worker test suite
         run: pnpm --dir mail-worker test
 
