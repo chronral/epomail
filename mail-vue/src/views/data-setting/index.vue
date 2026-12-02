@@ -1323,6 +1323,9 @@ async function handleSaveUserByoStorage() {
     byoModalShow.value = false
     await fetchUserStorage()
   } catch (err) {
+    // Reconcile server BYO storage state after slow timeouts/5xx where updateUserStorage
+    // may have committed after the client abort threshold.
+    await fetchUserStorage().catch(() => {})
     ElMessage.error(err.message || t('bucketBindFailed'))
   } finally {
     savingUserByo.value = false

@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import s3 from '../src/service/s3-service.js';
+import storageScanService from '../src/service/storage-scan-service.js';
+import settingService from '../src/service/setting-service.js';
+import r2Service from '../src/service/r2-service.js';
 import signer from '../src/utils/s3-signer.js';
 import { fetchMock } from 'cloudflare:test';
 
@@ -64,5 +67,104 @@ describe('S3 per-object results', () => {
 			expect(result.steps).toEqual({ write: 'passed', read: 'failed', sign: 'failed', delete: 'passed', cleanup: 'passed' });
 			expect(result.ok).toBe(false);
 		} finally { vi.restoreAllMocks(); }
+	});
+
+	it('enforces cumulative deadlineMs and reserves cleanup budget on stalled PutObject', async () => {
+		let cleanupSawActiveSignal = false;
+		const send = vi.fn().mockImplementation((cmd, opts) => {
+			if (cmd.constructor.name === 'PutObjectCommand') {
+				return new Promise((_, reject) => {
+					opts.abortSignal?.addEventListener('abort', () => reject(opts.abortSignal.reason || new Error('aborted')), { once: true });
+				});
+			}
+			if (cmd.constructor.name === 'DeleteObjectCommand') {
+				cleanupSawActiveSignal = Boolean(opts.abortSignal && !opts.abortSignal.aborted);
+				return Promise.resolve({});
+			}
+			return Promise.resolve({});
+		});
+		const startedAt = Date.now();
+		const result = await s3.testConnection.call({ client: async () => ({ send }) }, config, {
+			deadlineMs: 120,
+			cleanupReserveMs: 40
+		});
+		const elapsedMs = Date.now() - startedAt;
+		expect(result.ok).toBe(false);
+		expect(result.steps.write).toBe('failed');
+		expect(result.steps.cleanup).toBe('passed');
+		expect(cleanupSawActiveSignal).toBe(true);
+		expect(elapsedMs).toBeLessThan(2000);
+	});
+
+	it('aborts stalled GetObject streaming body via step deadline and destroys stream cleanly', async () => {
+		let destroyed = false;
+		const send = vi.fn().mockImplementation((cmd) => {
+			if (cmd.constructor.name === 'PutObjectCommand') return Promise.resolve({});
+			if (cmd.constructor.name === 'GetObjectCommand') {
+				return Promise.resolve({
+					Body: {
+						transformToString: () => new Promise(() => {}),
+						destroy: () => { destroyed = true; }
+					}
+				});
+			}
+			return Promise.resolve({});
+		});
+		const startedAt = Date.now();
+		const result = await s3.testConnection.call({ client: async () => ({ send }) }, config, {
+			deadlineMs: 150,
+			cleanupReserveMs: 50
+		});
+		expect(Date.now() - startedAt).toBeLessThan(2000);
+		expect(result.ok).toBe(false);
+		expect(result.steps.write).toBe('passed');
+		expect(result.steps.read).toBe('failed');
+		expect(result.steps.cleanup).toBe('passed');
+		expect(destroyed).toBe(true);
+	});
+
+	it('cancels timed-out storageScanService S3 probe cleanly via AbortSignal', async () => {
+		let observedOptions = null;
+		let abortedOnTimeout = false;
+		vi.spyOn(settingService, 'query').mockResolvedValue({
+			storageProvider: 's3',
+			bucket: 'test',
+			endpoint: 'https://93.184.216.34',
+			region: 'us-east-1',
+			s3AccessKey: 'fixture',
+			s3SecretKey: 'fixture'
+		});
+		vi.spyOn(r2Service, 'resolveStorage').mockResolvedValue({ type: 'S3', config: { endpoint: 'https://93.184.216.34' } });
+		vi.spyOn(r2Service, 'storageType').mockResolvedValue('Backblaze B2 (S3)');
+		vi.spyOn(s3, 'testConnection').mockImplementation(async (_cfg, opts) => {
+			observedOptions = opts;
+			return await new Promise((_, reject) => {
+				opts?.signal?.addEventListener('abort', () => {
+					abortedOnTimeout = true;
+					reject(new Error('aborted by scan timeout'));
+				}, { once: true });
+			});
+		});
+
+		const stubStmt = {
+			bind: () => stubStmt,
+			first: async () => ({}),
+			all: async () => ({ results: [] })
+		};
+		const stubCtx = {
+			env: {
+				kv: { list: async () => ({ keys: [], list_complete: true }) },
+				db: { prepare: () => stubStmt }
+			}
+		};
+		try {
+			const scanRes = await storageScanService.scan(stubCtx);
+			expect(observedOptions?.signal).toBeInstanceOf(AbortSignal);
+			expect(observedOptions?.deadlineMs).toBeLessThanOrEqual(3000);
+			expect(abortedOnTimeout).toBe(true);
+			expect(scanRes.storage.s3.ok).toBe(false);
+		} finally {
+			vi.restoreAllMocks();
+		}
 	});
 });

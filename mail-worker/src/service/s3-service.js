@@ -7,12 +7,68 @@ import { isSafePublicUrl, assertSafePublicUrl } from '../utils/url-utils';
 import safeLogger from '../utils/safe-logger.js';
 
 const S3_TIMEOUT_MS = 15000;
+const S3_PROBE_DEADLINE_MS = 55000;
+const S3_PROBE_CLEANUP_RESERVE_MS = 5000;
 const TRANSIENT_DELETE_CODES = new Set(['InternalError', 'ServiceUnavailable', 'SlowDown', 'RequestTimeout',
 	'Throttling', 'ThrottlingException', 'TooManyRequestsException', 'RequestTimeoutException', 'InternalFailure', 'OperationAborted']);
 
+function buildBoundedSignal(timeoutMs, parentSignal = null) {
+	const bounded = AbortSignal.timeout(Math.max(1, Math.floor(timeoutMs)));
+	if (!parentSignal) return bounded;
+	if (typeof AbortSignal.any === 'function') {
+		return AbortSignal.any([bounded, parentSignal]);
+	}
+	const ctrl = new AbortController();
+	const abortWith = src => {
+		if (!ctrl.signal.aborted) ctrl.abort(src.reason || new Error('Aborted'));
+	};
+	if (parentSignal.aborted) abortWith(parentSignal);
+	else parentSignal.addEventListener('abort', () => abortWith(parentSignal), { once: true });
+	bounded.addEventListener('abort', () => abortWith(bounded), { once: true });
+	return ctrl.signal;
+}
+
 // One deadline covers SDK retries and streaming bodies, including GetObject.
-function sendWithTimeout(client, command) {
-	return client.send(command, { abortSignal: AbortSignal.timeout(S3_TIMEOUT_MS) });
+function sendWithTimeout(client, command, { timeoutMs = S3_TIMEOUT_MS, signal = null } = {}) {
+	return client.send(command, { abortSignal: buildBoundedSignal(timeoutMs, signal) });
+}
+
+function readBodyTextWithSignal(body, signal) {
+	if (!body || typeof body.transformToString !== 'function') {
+		return Promise.reject(new Error('Missing GetObject response body'));
+	}
+	const cancelStream = () => {
+		try { body.destroy?.(); } catch (_) {}
+		try { Promise.resolve(body.cancel?.()).catch(() => {}); } catch (_) {}
+	};
+	if (signal?.aborted) {
+		cancelStream();
+		return Promise.reject(signal.reason || new Error('S3 probe body read aborted'));
+	}
+	return new Promise((resolve, reject) => {
+		let settled = false;
+		const onAbort = () => {
+			if (settled) return;
+			settled = true;
+			cancelStream();
+			reject(signal.reason || new Error('S3 probe body read timed out'));
+		};
+		signal?.addEventListener('abort', onAbort, { once: true });
+		Promise.resolve(body.transformToString()).then(
+			text => {
+				if (settled) return;
+				settled = true;
+				signal?.removeEventListener('abort', onAbort);
+				resolve(text);
+			},
+			err => {
+				if (settled) return;
+				settled = true;
+				signal?.removeEventListener('abort', onAbort);
+				reject(err);
+			}
+		);
+	});
 }
 
 const s3Service = {
@@ -237,8 +293,16 @@ const s3Service = {
 	/**
 	 * Diagnostic Connection & Permissions Test
 	 */
-	async testConnection(config) {
+	async testConnection(config, options = {}) {
 		const startTime = Date.now();
+		const totalDeadlineMs = Math.max(50, Number(options?.deadlineMs) || S3_PROBE_DEADLINE_MS);
+		const cleanupReserveMs = Math.max(25, Math.min(Math.floor(totalDeadlineMs / 2), Number(options?.cleanupReserveMs) || S3_PROBE_CLEANUP_RESERVE_MS));
+		const mainDeadlineAt = startTime + totalDeadlineMs - cleanupReserveMs;
+		const outerSignal = options?.signal || null;
+
+		const remainingMainMs = () => Math.max(0, mainDeadlineAt - Date.now());
+		const stepBudgetMs = () => Math.min(S3_TIMEOUT_MS, remainingMainMs());
+
 		const bucket = (config.bucket || '').trim();
 		const endpoint = s3Signer.normalizeEndpoint(config.endpoint || '');
 		const region = (config.region || 'auto').trim();
@@ -261,13 +325,13 @@ const s3Service = {
 				message: 'Endpoint 节点地址不合法或属于受限内网地址。'
 			};
 		}
-		if (!await assertSafePublicUrl(endpoint)) {
+		const dohBudgetMs = Math.min(3000, Math.max(1, remainingMainMs()));
+		if (!await assertSafePublicUrl(endpoint, { timeoutMs: dohBudgetMs, signal: outerSignal })) {
 			return {
 				ok: false, steps, configurationError: true,
 				message: 'Endpoint 域名解析到受限内网地址，请更换为公网可访问的存储节点。'
 			};
 		}
-
 
 		const provider = s3Signer.detectProvider(endpoint);
 		const probeKey = `epomail_probe_check_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.tmp`;
@@ -281,9 +345,14 @@ const s3Service = {
 		}
 		const object = { Bucket: bucket, Key: probeKey };
 		const payload = JSON.stringify({ probe: probeKey });
-		async function check(step, operation) {
+		async function check(step, operation, { allowEmptyBudget = false, budgetMs = null, parentSignal = outerSignal } = {}) {
+			const effectiveMs = budgetMs !== null ? budgetMs : stepBudgetMs();
+			if (!allowEmptyBudget && (effectiveMs <= 0 || parentSignal?.aborted)) {
+				return;
+			}
+			const stepSignal = buildBoundedSignal(Math.max(1, effectiveMs), parentSignal);
 			try {
-				await operation();
+				await operation(stepSignal);
 				steps[step] = 'passed';
 			} catch (error) {
 				steps[step] = 'failed';
@@ -292,23 +361,45 @@ const s3Service = {
 		}
 		let sampleDownloadUrl = null;
 		try {
-			await check('write', () => sendWithTimeout(client, new PutObjectCommand({ ...object, Body: payload })));
+			await check('write', stepSignal => sendWithTimeout(client, new PutObjectCommand({ ...object, Body: payload }), {
+				timeoutMs: Math.max(1, stepBudgetMs()),
+				signal: stepSignal
+			}));
 			if (steps.write === 'passed') {
-				await check('read', async () => {
-					const response = await sendWithTimeout(client, new GetObjectCommand(object));
-					if (await response.Body?.transformToString() !== payload) throw new Error('Probe content mismatch');
+				await check('read', async (stepSignal) => {
+					const response = await sendWithTimeout(client, new GetObjectCommand(object), {
+						timeoutMs: Math.max(1, stepBudgetMs()),
+						signal: stepSignal
+					});
+					const text = await readBodyTextWithSignal(response?.Body, stepSignal);
+					if (text !== payload) throw new Error('Probe content mismatch');
 				});
-				await check('delete', () => sendWithTimeout(client, new DeleteObjectCommand(object)));
+				await check('delete', stepSignal => sendWithTimeout(client, new DeleteObjectCommand(object), {
+					timeoutMs: Math.max(1, stepBudgetMs()),
+					signal: stepSignal
+				}));
 			}
 			await check('sign', async () => {
 				sampleDownloadUrl = await s3Signer.getPresignedUrl({ bucket, endpoint, region, accessKeyId, secretAccessKey,
 					key: probeKey, forcePathStyle, expiresIn: 300, customDomain: '' });
 				if (!sampleDownloadUrl) throw new Error('Probe signing failed');
-			});
+			}, { allowEmptyBudget: true, budgetMs: Math.max(1, stepBudgetMs() || 500) });
 		} finally {
-			// A timed-out PUT may already have reached the bucket.
-			if (steps.delete === 'passed') steps.cleanup = 'passed';
-			else await check('cleanup', () => sendWithTimeout(client, new DeleteObjectCommand(object)));
+			// A timed-out PUT may already have reached the bucket; always run bounded cleanup.
+			if (steps.delete === 'passed') {
+				steps.cleanup = 'passed';
+			} else if (steps.write !== 'skipped') {
+				await check(
+					'cleanup',
+					stepSignal => sendWithTimeout(client, new DeleteObjectCommand(object), {
+						timeoutMs: cleanupReserveMs,
+						signal: stepSignal
+					}),
+					{ allowEmptyBudget: true, budgetMs: cleanupReserveMs, parentSignal: null }
+				);
+			} else {
+				steps.cleanup = 'passed';
+			}
 			client.destroy?.();
 		}
 		const ok = Object.values(steps).every(state => state === 'passed');

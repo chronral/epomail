@@ -5,6 +5,7 @@ import oauthService from '../src/service/oauth-service.js';
 import aiService from '../src/service/ai-service.js';
 import s3Service from '../src/service/s3-service.js';
 import settingService from '../src/service/setting-service.js';
+import { isSafePublicUrl } from '../src/utils/url-utils.js';
 
 // Exercise the real SDKs and service readers. Only the network is replaced;
 // the deadline remains a native AbortSignal, shortened for deterministic tests.
@@ -149,5 +150,22 @@ describe('external requests have deadlines through response bodies', () => {
 		expect(result).toBe(true);
 		expect(seenTypes.sort()).toEqual(['A', 'AAAA']);
 		expect(peakConcurrent).toBe(2);
+	});
+
+	it('blocks multicast, reserved >=224 IPv4, ff00::/8 IPv6 multicast, and non-canonical IP literals', async () => {
+		const { assertSafePublicUrl } = await import('../src/utils/url-utils.js');
+		expect(isSafePublicUrl('https://224.0.0.1/')).toBe(false);
+		expect(isSafePublicUrl('https://239.255.255.250/')).toBe(false);
+		expect(isSafePublicUrl('https://240.0.0.1/')).toBe(false);
+		expect(isSafePublicUrl('https://[ff02::1]/')).toBe(false);
+		expect(isSafePublicUrl('https://[ff00::]/')).toBe(false);
+		expect(isSafePublicUrl('https://0177.0.0.1/')).toBe(false);
+		expect(await assertSafePublicUrl('https://224.0.0.1/', {
+			fetchImpl: async () => { throw new Error('must reject literal without DoH'); }
+		})).toBe(false);
+		// Non-canonical octal-style string or malformed host must not trick isIpLiteral bypass
+		expect(await assertSafePublicUrl('https://999.1.1.1/', {
+			fetchImpl: async () => Response.json({ Answer: [{ data: '10.0.0.1' }] })
+		})).toBe(false);
 	});
 });

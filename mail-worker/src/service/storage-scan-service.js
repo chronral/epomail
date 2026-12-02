@@ -225,21 +225,24 @@ const storageScanService = {
 		};
 
 		if (s3Status.configured && usableS3Credentials) {
-			let timer;
+			const probeController = new AbortController();
+			const timer = setTimeout(() => {
+				probeController.abort(new Error('S3 probe timeout'));
+			}, 3000);
 			try {
-				const timeoutPromise = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('S3 probe timeout')), 3000); });
-				const s3Test = await Promise.race([
-					s3Service.testConnection({
-						bucket: setting.bucket,
-						endpoint: setting.endpoint,
-						region: setting.region || 'auto',
-						s3AccessKey: setting.s3AccessKey,
-						s3SecretKey: setting.s3SecretKey,
-						forcePathStyle: setting.forcePathStyle,
-						customDomain: setting.customDomain
-					}),
-					timeoutPromise
-				]);
+				const s3Test = await s3Service.testConnection({
+					bucket: setting.bucket,
+					endpoint: setting.endpoint,
+					region: setting.region || 'auto',
+					s3AccessKey: setting.s3AccessKey,
+					s3SecretKey: setting.s3SecretKey,
+					forcePathStyle: setting.forcePathStyle,
+					customDomain: setting.customDomain
+				}, {
+					deadlineMs: 3000,
+					cleanupReserveMs: 500,
+					signal: probeController.signal
+				});
 				s3Status.latencyMs = isCount(s3Test?.latencyMs) ? s3Test.latencyMs : null;
 				s3Status.ok = typeof s3Test?.ok === 'boolean' ? s3Test.ok : null;
 				s3Status.status = s3Status.ok === null ? 'unknown' : s3Status.ok ? 'ok' : 'error';
@@ -249,9 +252,12 @@ const storageScanService = {
 				s3Status.ok = false;
 				s3Status.status = 'error';
 				s3Status.checkedAt = new Date().toISOString();
-				s3Status.error = s3Err.message;
+				s3Status.error = s3Err?.message || 'S3 probe timeout';
 			} finally {
 				clearTimeout(timer);
+				if (!probeController.signal.aborted) {
+					probeController.abort(new Error('S3 probe completed'));
+				}
 			}
 		}
 

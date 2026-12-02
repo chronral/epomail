@@ -3,8 +3,18 @@
  * Validates external endpoints to prevent SSRF against loopback, RFC 1918 private subnets, link-local and cloud metadata.
  */
 
+function parseIpv4Octets(hostname) {
+	if (typeof hostname !== 'string' || !/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(hostname)) {
+		return null;
+	}
+	const parts = hostname.split('.').map(Number);
+	return parts.length === 4 && parts.every(part => Number.isInteger(part) && part >= 0 && part <= 255)
+		? parts
+		: null;
+}
+
 function isPrivateIpv4(parts) {
-	if (parts.length !== 4 || !parts.every(part => Number.isInteger(part) && part >= 0 && part <= 255)) {
+	if (!Array.isArray(parts) || parts.length !== 4 || !parts.every(part => Number.isInteger(part) && part >= 0 && part <= 255)) {
 		return false;
 	}
 	if (parts[0] === 0) return true; // 0.0.0.0/8
@@ -19,7 +29,7 @@ function isPrivateIpv4(parts) {
 	if (parts[0] === 192 && parts[1] === 0 && parts[2] === 2) return true; // TEST-NET-1
 	if (parts[0] === 198 && parts[1] === 51 && parts[2] === 100) return true; // TEST-NET-2
 	if (parts[0] === 203 && parts[1] === 0 && parts[2] === 113) return true; // TEST-NET-3
-	if (parts[0] === 255) return true;
+	if (parts[0] >= 224) return true; // Class D multicast (224/4) and Class E / broadcast (240/4)
 	return false;
 }
 
@@ -28,6 +38,7 @@ function isPrivateIpv6(hostname) {
 	if (!inner) return true;
 	if (inner === '::' || inner === '::1') return true;
 	if (/^fe[89ab][0-9a-f]:/.test(inner) || inner.startsWith('fec0:')) return true;
+	if (inner.startsWith('ff')) return true; // ff00::/8 multicast
 	if (inner.startsWith('fc') || inner.startsWith('fd')) return true; // unique local
 	if (inner.startsWith('64:ff9b:')) return true; // NAT64
 	if (inner.startsWith('2002:')) return true; // 6to4
@@ -36,7 +47,8 @@ function isPrivateIpv6(hostname) {
 	if (inner.startsWith('::ffff:')) {
 		const mapped = inner.slice('::ffff:'.length);
 		if (mapped.includes('.')) {
-			return isPrivateIpv4(mapped.split('.').map(Number));
+			const parts = parseIpv4Octets(mapped);
+			return parts ? isPrivateIpv4(parts) : true;
 		}
 		const hex = mapped.split(':');
 		if (hex.length === 2) {
@@ -51,7 +63,8 @@ function isPrivateIpv6(hostname) {
 	if (inner.startsWith('::')) {
 		const compat = inner.slice(2);
 		if (compat.includes('.')) {
-			return isPrivateIpv4(compat.split('.').map(Number));
+			const parts = parseIpv4Octets(compat);
+			return parts ? isPrivateIpv4(parts) : true;
 		}
 		const hex = compat.split(':');
 		if (hex.length <= 2 && hex.every(h => /^[0-9a-f]{1,4}$/.test(h))) {
@@ -101,9 +114,9 @@ export function isSafePublicUrl(urlStr) {
 			return !isPrivateIpv6(hostname);
 		}
 
-		const parts = hostname.split('.').map(Number);
-		if (parts.length === 4 && parts.every(part => !isNaN(part))) {
-			return !isPrivateIpv4(parts);
+		if (/^[\d.]+$/.test(hostname)) {
+			const parts = parseIpv4Octets(hostname);
+			return parts ? !isPrivateIpv4(parts) : false;
 		}
 
 		return true;
@@ -121,24 +134,31 @@ export function isSafePublicUrl(urlStr) {
  */
 export async function assertSafePublicUrl(urlStr, {
 	fetchImpl = globalThis.fetch,
-	timeoutMs = 3000
+	timeoutMs = 3000,
+	signal = null
 } = {}) {
-	if (!isSafePublicUrl(urlStr)) return false;
+	if (signal?.aborted || !isSafePublicUrl(urlStr)) return false;
 	let hostname;
 	try {
 		hostname = new URL(urlStr).hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
 	} catch {
 		return false;
 	}
-	if (!hostname || isIpLiteral(hostname)) return true;
+	if (!hostname) return false;
+	if (isIpLiteral(hostname)) return true;
 	if (typeof fetchImpl !== 'function') return false;
+
+	const timeoutSignal = AbortSignal.timeout(Math.max(1, Number(timeoutMs) || 3000));
+	const effectiveSignal = signal && typeof AbortSignal.any === 'function'
+		? AbortSignal.any([timeoutSignal, signal])
+		: timeoutSignal;
 
 	let publicAnswer = false;
 	const records = await Promise.all(['A', 'AAAA'].map(async (type) => {
 		try {
 			const response = await fetchImpl(
 				`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(hostname)}&type=${type}`,
-				{ headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(timeoutMs) }
+				{ headers: { accept: 'application/dns-json' }, signal: effectiveSignal }
 			);
 			if (!response?.ok) return null;
 			return await response.json().catch(() => null);
@@ -168,8 +188,7 @@ export async function assertSafePublicUrl(urlStr, {
 
 function isIpLiteral(hostname) {
 	if (hostname.includes(':')) return true;
-	const parts = hostname.split('.').map(Number);
-	return parts.length === 4 && parts.every(part => Number.isInteger(part));
+	return parseIpv4Octets(hostname) !== null;
 }
 
 export default {
