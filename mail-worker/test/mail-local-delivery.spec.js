@@ -24,6 +24,11 @@ const bodyBytes = row => ['subject', 'text', 'content', 'code']
 // This file owns its complete fixture schema. No init call, other spec, shared
 // fixture, production KV, object backend, or mail provider is involved.
 beforeAll(async () => {
+	await userDb.batch([
+		userDb.prepare('CREATE TABLE IF NOT EXISTS setting (all_mail_mode INTEGER)'),
+		userDb.prepare('CREATE TABLE IF NOT EXISTS setting_ext (key TEXT PRIMARY KEY, value TEXT NOT NULL)'),
+		userDb.prepare('INSERT INTO setting (all_mail_mode) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM setting)')
+	]);
 	await userDb.prepare(`CREATE TABLE IF NOT EXISTS user (
 		user_id INTEGER PRIMARY KEY AUTOINCREMENT,email TEXT NOT NULL,type INTEGER NOT NULL DEFAULT 1,
 		password TEXT NOT NULL,salt TEXT NOT NULL,status INTEGER NOT NULL DEFAULT 0,
@@ -81,7 +86,7 @@ function fixture() {
 	const f = {
 		c, id: crypto.randomUUID(), userIds: new Set(), taskIds: new Set(), triggers: new Set(),
 		users: new Map(), quotas: new Map(), storages: new Map(), objects: new Map(), guardTokens: new Set(),
-		settings: { receive: settingConst.receive.OPEN, noRecipient: settingConst.noRecipient.CLOSE, allMailMode: 1 },
+		settings: { receive: settingConst.receive.OPEN, noRecipient: settingConst.noRecipient.CLOSE },
 		role: { roleId: 1, availDomain: DOMAIN, banEmail: '' }
 	};
 	f.storage = userId => {

@@ -1,3 +1,4 @@
+import { readAuthoritativePrivacyState } from '../utils/privacy-mode.js';
 import { getMailDb } from '../utils/db-accessor.js';
 import verifyUtils from '../utils/verify-utils.js';
 
@@ -32,7 +33,9 @@ function targetsFor(prefs, recipient, sender, domains) {
 
 export async function forwardPlan(c, settings, mail) {
 	if (!personalForwardingAvailable(c.env) || Number(settings.userEmailForward ?? 1) !== 1
-		|| Number(settings.allMailMode) === 2 || Number(mail.isDel) === 1 || !mail.userId || !mail.accountId) return null;
+		|| Number(mail.isDel) === 1 || !mail.userId || !mail.accountId) return null;
+	const { mode } = await readAuthoritativePrivacyState(c);
+	if (mode === null || mode === 2) return null;
 	const { preferences, revision } = await readForwardPolicy(c, mail.userId);
 	const targets = targetsFor(preferences, String(mail.toEmail || '').toLowerCase(), String(mail.sendEmail || '').toLowerCase(), settings.domainList);
 	return { targets, revision, addPrefix: !!preferences?.addPrefix };

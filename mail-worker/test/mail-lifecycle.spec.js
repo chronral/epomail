@@ -21,6 +21,11 @@ const read = id => db.prepare('SELECT * FROM email WHERE email_id = ?').bind(id)
 const count = async (table, id) => (await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE email_id = ?`).bind(id).first()).n;
 
 beforeAll(async () => {
+	await userDb.batch([
+		userDb.prepare('CREATE TABLE IF NOT EXISTS setting (all_mail_mode INTEGER)'),
+		userDb.prepare('CREATE TABLE IF NOT EXISTS setting_ext (key TEXT PRIMARY KEY, value TEXT NOT NULL)'),
+		userDb.prepare('INSERT INTO setting (all_mail_mode) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM setting)')
+	]);
 	await db.prepare(`CREATE TABLE IF NOT EXISTS email (
 		is_official INTEGER NOT NULL DEFAULT 0,
 		email_id INTEGER PRIMARY KEY AUTOINCREMENT, send_email TEXT, name TEXT,
@@ -56,7 +61,7 @@ async function withFixture(run, settings = {}) {
 	const keys = new Set();
 	const taskIds = new Set();
 	const triggers = [];
-	const config = { allMailMode: 1, spamRetentionDays: 7, ...settings };
+	const { allMailMode = 1, ...config } = { spamRetentionDays: 7, ...settings };
 	const c = { env: baseEnv, get: name => name === 'setting' ? config : undefined };
 	const seedOwner = async () => {
 		const address = `lifecycle-${crypto.randomUUID()}@local.test`;
@@ -68,6 +73,7 @@ async function withFixture(run, settings = {}) {
 		return owner;
 	};
 	try {
+		await userDb.prepare('UPDATE setting SET all_mail_mode=?').bind(allMailMode).run();
 		const owner = await seedOwner();
 		const mail = async (data = {}, who = owner) => {
 			const result = await db.prepare(`INSERT INTO email

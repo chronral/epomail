@@ -73,6 +73,11 @@ function attachments(n, emailId = 0) {
 }
 
 beforeAll(async () => {
+	await db.batch([
+		db.prepare('CREATE TABLE IF NOT EXISTS setting (all_mail_mode INTEGER)'),
+		db.prepare('CREATE TABLE IF NOT EXISTS setting_ext (key TEXT PRIMARY KEY, value TEXT NOT NULL)'),
+		db.prepare('INSERT INTO setting (all_mail_mode) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM setting)')
+	]);
 	await db.prepare(`CREATE TABLE IF NOT EXISTS email (
 		is_official INTEGER NOT NULL DEFAULT 0,
 		email_id INTEGER PRIMARY KEY AUTOINCREMENT,send_email TEXT,name TEXT,
@@ -132,7 +137,7 @@ async function handlerFixture(run) {
 	} };
 	const settings = { receive: settingConst.receive.OPEN, noRecipient: settingConst.noRecipient.CLOSE,
 		tgBotStatus: settingConst.tgBotStatus.CLOSE, forwardStatus: settingConst.forwardStatus.CLOSE,
-		ruleType: settingConst.ruleType.ALL, allMailMode: 1, blackSubject: '', blackContent: '', blackFrom: '',
+		ruleType: settingConst.ruleType.ALL, blackSubject: '', blackContent: '', blackFrom: '',
 		r2Domain: '', userTgForward: 0, userEmailForward: 0, aiCode: 1 };
 	const owner = { userId, email: recipient, isDel: 0, status: 0, customLabels: '[]' };
 	const account = { accountId: userId, userId, email: recipient, isDel: 0, status: 0 };
@@ -375,8 +380,8 @@ describe('Production inbound email handler with local D1 and stubbed providers',
 	});
 
 	it('enforces full byte usage including encrypted subject/code and trash before staging attachments', async () => {
-		await handlerFixture(async ({ localEnv, recipient, settings, userId, quota, message, rows, claims }) => {
-			settings.allMailMode = 2;
+		await handlerFixture(async ({ localEnv, recipient, userId, quota, message, rows, claims }) => {
+			await db.prepare('UPDATE setting SET all_mail_mode=2').run();
 			await db.prepare(`INSERT INTO email(account_id,user_id,subject,text,content,code,status,is_del) VALUES (?,?,'主','','','碼',0,1)`).bind(userId, userId).run();
 			quota.maxStorageBytes = 7;
 			const raw = inboundMime(recipient, { files: 1 });

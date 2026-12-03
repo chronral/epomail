@@ -1,7 +1,7 @@
 import email from '../entity/email.js';
 import { emailConst, isDel } from '../const/entity-const.js';
 import emailCryptoUtils from '../utils/email-crypto-utils.js';
-import KvConst from '../const/kv-const.js';
+import { readAuthoritativePrivacyState } from '../utils/privacy-mode.js';
 import jwtUtils from '../utils/jwt-utils.js';
 import BizError from '../error/biz-error.js';
 import { isAdminUser } from '../utils/admin-utils.js';
@@ -320,8 +320,7 @@ const decisionNoticeService = {
 				createTime: new Date().toISOString()
 			};
 			// A settings read failure must not silently fall back to plaintext.
-			const settings = await c.env?.kv?.get?.(KvConst.SETTING, { type: 'json' });
-			const allMailMode = settings?.allMailMode === undefined ? 1 : Number(settings.allMailMode);
+			const { mode: allMailMode } = await readAuthoritativePrivacyState(c);
 			if (emailCryptoUtils.shouldEncryptEmail(allMailMode, payload)) {
 				payload = await emailCryptoUtils.encryptEmailRecord(payload,
 					await emailCryptoUtils.getUserEmailCryptoKey(c.env, userId));

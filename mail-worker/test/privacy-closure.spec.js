@@ -30,7 +30,7 @@ const blobKey = 'attachments/privacy-closure.png';
 const base = 'https://example.com';
 const c = { env, get: () => undefined, set: () => {}, req: { header: () => '', raw: {} } };
 const personalTelegram = { enabled: true, botToken: 'test-personal-token', chatId: '123', topicId: '', mode: 'all', notifyCodeOnly: true, includePreview: true };
-const settings = { publicProfile: 1, userTgForward: 1, userByoStorage: 1, tgBotStatus: 0, tgBotToken: 'test-system-token', tgChatId: '456', allMailMode: 1, ruleType: 0 };
+const settings = { publicProfile: 1, userTgForward: 1, userByoStorage: 1, tgBotStatus: 0, tgBotToken: 'test-system-token', tgChatId: '456', ruleType: 0 };
 const userSql = `CREATE TABLE IF NOT EXISTS user (
  user_id INTEGER PRIMARY KEY, email TEXT NOT NULL, type INTEGER NOT NULL DEFAULT 2,
  password TEXT NOT NULL DEFAULT 'not-a-login-password', salt TEXT NOT NULL DEFAULT 'unit-salt',
@@ -94,6 +94,11 @@ async function clearKv() {
 }
 
 beforeAll(async () => {
+	await env.db.batch([
+		env.db.prepare('CREATE TABLE IF NOT EXISTS setting (all_mail_mode INTEGER)'),
+		env.db.prepare('CREATE TABLE IF NOT EXISTS setting_ext (key TEXT PRIMARY KEY, value TEXT NOT NULL)'),
+		env.db.prepare('INSERT INTO setting (all_mail_mode) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM setting)')
+	]);
  for (const ddl of [userSql, accountSql, emailSql, attachmentSql,
   'CREATE TABLE IF NOT EXISTS star (user_id INTEGER, email_id INTEGER)',
   'CREATE TABLE IF NOT EXISTS oauth (oauth_id INTEGER PRIMARY KEY, user_id INTEGER)',

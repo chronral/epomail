@@ -44,7 +44,7 @@ import { reserveInboundQuota } from './mail-reliability-service.js';
 import rateLimit from '../utils/rate-limit.js';
 import { RESERVED_SYSTEM_LABELS } from '../email/rule-engine.js';
 import { updateSessionUserFields } from '../utils/session-auth-store.js';
-import { parseAllMailMode, readAuthoritativePrivacyState } from '../utils/privacy-mode.js';
+import { readAuthoritativePrivacyState } from '../utils/privacy-mode.js';
 
 export function isOfficialEmailRow(item) {
 	return item?.isOfficial === 1;
@@ -238,7 +238,7 @@ const emailService = {
 
 		const settingData = await settingService.query(c);
 		const contentSearchRequested = Boolean(pSubject || pSubjectOrBody || pBody || pSizeAtLeast || pSizeAtMost || keyword);
-		const encryptedSearch = contentSearchRequested && parseAllMailMode(settingData?.allMailMode) !== 1;
+		const encryptedSearch = contentSearchRequested && (await readAuthoritativePrivacyState(c)).mode !== 1;
 		const parsedSizeAtLeast = pSizeAtLeast === null ? NaN : parseInt(pSizeAtLeast, 10);
 		const parsedSizeAtMost = pSizeAtMost === null ? NaN : parseInt(pSizeAtMost, 10);
 		const contentTerms = {
@@ -552,8 +552,7 @@ const emailService = {
 		}
 
 		// In Mode 0 (Privacy Mail Mode): Restored emails are back in Inbox, so encrypt them
-		const policy = await readAuthoritativePrivacyState(c);
-		const mode = policy.valid ? policy.mode : parseAllMailMode((await settingService.query(c).catch(() => ({})))?.allMailMode);
+		const { mode } = await readAuthoritativePrivacyState(c);
 		if (mode === 0 && userId) {
 			const cryptoKey = await emailCryptoUtils.getEmailRecordKey(c.env, userId);
 			for (const row of emailRows) {
@@ -810,9 +809,8 @@ const emailService = {
 
 	async receive(c, params, cidAttList, r2domain, recovery = null) {
 		params.content = this.imgReplace(params.content, cidAttList, r2domain);
-		const settingRow = await settingService.query(c);
 		let dbParams = { ...params, isOfficial: 0 };
-		if (params.userId && emailCryptoUtils.shouldEncryptEmail(settingRow?.allMailMode, params)) {
+		if (params.userId && emailCryptoUtils.shouldEncryptEmail((await readAuthoritativePrivacyState(c)).mode, params)) {
 			const cryptoKey = await emailCryptoUtils.getEmailRecordKey(c.env, params.userId);
 			dbParams = await emailCryptoUtils.encryptEmailRecord(dbParams, cryptoKey);
 		}
@@ -1117,7 +1115,7 @@ const emailService = {
 				recipient: JSON.stringify(receiveEmail.map(address => ({ address, name: '' }))),
 				inReplyTo: sendType === 'reply' ? emailRow.messageId : '', relation: sendType === 'reply' ? emailRow.messageId : '' };
 			let encryptedRecord = { ...plainRecord };
-			if (emailCryptoUtils.shouldEncryptEmail(settingRow.allMailMode, plainRecord)) {
+			if (emailCryptoUtils.shouldEncryptEmail((await readAuthoritativePrivacyState(c)).mode, plainRecord)) {
 				encryptedRecord = await emailCryptoUtils.encryptEmailRecord(encryptedRecord, await emailCryptoUtils.getEmailRecordKey(c.env, userId));
 			}
 			assertMailRowSize(encryptedRecord);
@@ -1797,7 +1795,7 @@ const emailService = {
 			createTime: now
 		};
 
-		if (userId && emailCryptoUtils.shouldEncryptEmail(settingData?.allMailMode, welcomeData)) {
+		if (userId && emailCryptoUtils.shouldEncryptEmail((await readAuthoritativePrivacyState(c)).mode, welcomeData)) {
 			const cryptoKey = await emailCryptoUtils.getEmailRecordKey(c.env, userId);
 			welcomeData = await emailCryptoUtils.encryptEmailRecord(welcomeData, cryptoKey);
 		}
@@ -1914,7 +1912,7 @@ const emailService = {
 			createTime: now
 		};
 
-		if (userId && emailCryptoUtils.shouldEncryptEmail(settingData?.allMailMode, globalEmailData)) {
+		if (userId && emailCryptoUtils.shouldEncryptEmail((await readAuthoritativePrivacyState(c)).mode, globalEmailData)) {
 			const cryptoKey = await emailCryptoUtils.getEmailRecordKey(c.env, userId);
 			globalEmailData = await emailCryptoUtils.encryptEmailRecord(globalEmailData, cryptoKey);
 		}

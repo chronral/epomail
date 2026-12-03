@@ -1,3 +1,4 @@
+import { readAuthoritativePrivacyState } from '../utils/privacy-mode.js';
 import { sql, eq, and } from 'drizzle-orm';
 import { mailOrm } from '../entity/orm.js';
 import email from '../entity/email.js';
@@ -164,6 +165,7 @@ export async function deliverLocalMail(c, recipients, sender, attachments = [], 
 		.bind(taskId, addresses[0], sender.userId, sender.accountId, sender.emailId, leaseToken).first();
 	if (!firstLookup) throw new BizError('Local sender task does not match its archive', 409, 'outbound_lease_lost');
 	const setting = await settingService.query(c);
+	const { mode: privacyMode } = await readAuthoritativePrivacyState(c);
 	const failedRecipients = [];
 	const readReceipts = db.prepare('SELECT recipient,state,reason FROM mail_local_delivery WHERE task_id=?').bind(taskId);
 	let completedReceipts;
@@ -256,7 +258,7 @@ export async function deliverLocalMail(c, recipients, sender, attachments = [], 
 		// Keep a plaintext snapshot for personal notifications, then encrypt the
 		// stored row if the instance mail mode requires it.
 		const notificationSnapshot = { ...values, userId, accountId };
-		if (userId && emailCryptoUtils.shouldEncryptEmail(setting.allMailMode, values)) {
+		if (userId && emailCryptoUtils.shouldEncryptEmail(privacyMode, values)) {
 			values = await emailCryptoUtils.encryptEmailRecord(values, await emailCryptoUtils.getEmailRecordKey(c.env, userId));
 		}
 		assertMailRowSize(values);

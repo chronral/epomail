@@ -6,7 +6,7 @@ import jwtUtils from '../utils/jwt-utils.js';
 import { isActiveUser, readPrivacyState } from './privacy-revocation-service.js';
 import settingService from './setting-service.js';
 import { emailConst } from '../const/entity-const.js';
-import { resolvePrivacyModePreferAuthoritative } from '../utils/privacy-mode.js';
+import { readAuthoritativePrivacyState } from '../utils/privacy-mode.js';
 
 const PURPOSE = 'telegram_read_v2';
 const TTL = 7 * 24 * 3600;
@@ -55,7 +55,7 @@ async function loadState(c, emailId, channel) {
 		config = [channel, tg.botToken, tg.chatId, tg.topicId || '', tg.mode || 'privacy',
 			tg.notifyCodeOnly ?? true, tg.includePreview ?? true];
 	} else if (channel === 'system') {
-		const mode = await resolvePrivacyModePreferAuthoritative(c, settings);
+		const { mode } = await readAuthoritativePrivacyState(c);
 		if (mode === null || mode === 2 || Number(settings.tgBotStatus) !== 0 || !settings.tgBotToken || !settings.tgChatId) return null;
 		if (mode !== 1 && Number(message.isSpam) !== 1 && Number(message.status) !== emailConst.status.NOONE) return null;
 		if (Number(settings.ruleType) === 1 && !String(settings.ruleEmail || '').split(',')

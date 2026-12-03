@@ -24,7 +24,6 @@ const settings = {
 	tgBotStatus: 0,
 	tgBotToken: 'unit-system-token',
 	tgChatId: '57105',
-	allMailMode: 1,
 	ruleType: 0,
 	customDomain: 'https://mail.example.test'
 };
@@ -58,6 +57,11 @@ async function send({ personalTelegram = config, stored = {}, caller = {} } = {}
 }
 
 beforeAll(async () => {
+	await env.db.batch([
+		env.db.prepare('CREATE TABLE IF NOT EXISTS setting (all_mail_mode INTEGER)'),
+		env.db.prepare('CREATE TABLE IF NOT EXISTS setting_ext (key TEXT PRIMARY KEY, value TEXT NOT NULL)'),
+		env.db.prepare('INSERT INTO setting (all_mail_mode) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM setting)')
+	]);
 	await env.db.prepare(`CREATE TABLE IF NOT EXISTS user (
 		user_id INTEGER PRIMARY KEY, email TEXT NOT NULL, type INTEGER NOT NULL DEFAULT 2,
 		password TEXT NOT NULL DEFAULT 'unit-password', salt TEXT NOT NULL DEFAULT 'unit-salt',

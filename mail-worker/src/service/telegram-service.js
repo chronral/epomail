@@ -15,7 +15,7 @@ import r2Service from './r2-service.js';
 import fileUtils from '../utils/file-utils.js';
 import rateLimit from '../utils/rate-limit.js';
 import safeLogger from '../utils/safe-logger.js';
-import { resolvePrivacyModePreferAuthoritative } from '../utils/privacy-mode.js';
+import { readAuthoritativePrivacyState } from '../utils/privacy-mode.js';
 
 const telegramService = {
 
@@ -154,8 +154,7 @@ const telegramService = {
 			]);
 			const actor = await userService.selectById(c, userId);
 			if (!isActiveUser(actor) || !isAdminUser(c, actor)) throw new BizError(t('unauthorized'), 403);
-			const sysSetting = await settingService.query(c);
-			const mode = await resolvePrivacyModePreferAuthoritative(c, sysSetting);
+			const { mode } = await readAuthoritativePrivacyState(c);
 			if (mode === null || mode === 2) {
 				throw new BizError('Encrypted mail mode disables system Telegram', 403);
 			}

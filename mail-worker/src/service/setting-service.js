@@ -89,7 +89,7 @@ import verifyRecordService from './verify-record-service';
 import userContext from '../security/user-context';
 import { isDualDbMode, getDbModeInfo, getUserDb } from '../utils/db-accessor';
 import { encryptProviderSecret } from '../utils/oauth-secret-crypto.js';
-import { parseAllMailMode, readAuthoritativePrivacyState, bumpAllMailPrivacyEpoch, invalidateRequestPrivacyState, PRIVACY_EPOCH_EXT_KEY } from '../utils/privacy-mode.js';
+import { parseAllMailMode, readAuthoritativePrivacyState, bumpAllMailPrivacyEpoch, invalidateRequestPrivacyState, PRIVACY_EPOCH_EXT_KEY, TOTP_ENABLED_EXT_KEY } from '../utils/privacy-mode.js';
 
 // A deployment must opt in only after installing and verifying a compatible
 // PAT consumer. Revoking existing credentials never requires issuance.
@@ -311,25 +311,6 @@ const settingService = {
 
 		setting.emailPrefixFilter = (setting.emailPrefixFilter || '').split(",").filter(Boolean);
 
-		let isTotp = true;
-		const mode = parseAllMailMode(setting.allMailMode);
-		if (mode !== 1) {
-			isTotp = true;
-		} else {
-			try {
-				const totpStatus = await c.env.kv.get('setting_totp_status');
-				isTotp = totpStatus !== '0';
-			} catch (e) {}
-		}
-
-		if (mode !== 1) {
-			setting.totp = 1;
-			setting.forceTotp = 1;
-		} else {
-			setting.totp = isTotp ? 1 : 0;
-			setting.forceTotp = 0;
-		}
-
 		setting.userTgForward = setting.userTgForward !== undefined ? Number(setting.userTgForward) : 1;
 		setting.userEmailForward = setting.userEmailForward !== undefined ? Number(setting.userEmailForward) : 1;
 		setting.userApiSupport = setting.userApiSupport !== undefined ? Number(setting.userApiSupport) : 1;
@@ -481,41 +462,16 @@ const settingService = {
 
 		settingRow.storageType = await r2Service.storageType(c);
 
-		const isTotp = await this.isTotpEnabled(c, settingRow);
-
-		const authMode = parseAllMailMode(settingRow.allMailMode);
-		// In Mode 0 (Privacy) and Mode 2 (Encrypted), or unknown mode, TOTP is mandatory (1)
-		if (authMode !== 1) {
-			settingRow.totp = 1;
-			settingRow.forceTotp = 1;
-		} else {
-			settingRow.totp = isTotp ? 1 : 0;
-			settingRow.forceTotp = 0;
-		}
+		const privacy = await readAuthoritativePrivacyState(c);
+		settingRow.allMailMode = privacy.mode;
+		settingRow.totp = Number(privacy.totpEnabled);
+		settingRow.forceTotp = Number(privacy.mode !== 1);
 
 		return settingRow;
 	},
 
-	async isTotpEnabled(c, preloadedSetting = null) {
-		let settingRow = preloadedSetting;
-		if (!settingRow) {
-			try {
-				settingRow = await this.query(c);
-			} catch (_) {
-				// Fresh/partially initialized database: fall back to the KV
-				// global switch instead of failing the TOTP setup screen.
-				settingRow = {};
-			}
-		}
-		const mode = parseAllMailMode(settingRow.allMailMode);
-		if (mode !== 1) {
-			return true;
-		}
-		let totpStatus = null;
-		try {
-			totpStatus = await c.env.kv.get('setting_totp_status');
-		} catch (e) {}
-		return totpStatus !== '0';
+	async isTotpEnabled(c) {
+		return (await readAuthoritativePrivacyState(c)).totpEnabled;
 	},
 
 	async set(c, params) {
@@ -617,14 +573,15 @@ const settingService = {
 
 		if (params.allMailMode !== undefined) {
 			const parsedMode = parseAllMailMode(params.allMailMode);
-			params.allMailMode = parsedMode !== null ? parsedMode : 0;
+			if (parsedMode === null) throw new BizError('Invalid mail privacy mode', 400, 'invalid_all_mail_mode');
+			params.allMailMode = parsedMode;
 			if (params.allMailMode === 2) {
 				params.tgBotStatus = 1;
 				params.ruleEmail = '';
 				params.ruleType = 0;
 			}
 		} else {
-			const currentMode = prevPrivacy.valid ? prevPrivacy.mode : parseAllMailMode(settingData.allMailMode);
+			const currentMode = prevPrivacy.mode;
 			if (currentMode === 2) {
 				if (params.tgBotStatus !== undefined) {
 					params.tgBotStatus = 1;
@@ -637,35 +594,6 @@ const settingService = {
 				}
 			}
 		}
-		const targetMode = params.allMailMode !== undefined
-			? params.allMailMode
-			: (prevPrivacy.valid ? prevPrivacy.mode : parseAllMailMode(settingData.allMailMode));
-
-		if (params.totp !== undefined) {
-			let totpVal = Number(params.totp) === 0 ? '0' : '1';
-			// 防篡改守护：处于隐私模式 (0) 或 加密模式 (2) 时强制开启 2FA，禁止关闭
-			if (targetMode === 0 || targetMode === 2) {
-				totpVal = '1';
-				params.totp = 1;
-			}
-			// Revoke all old sessions/challenges in the same statement that removes
-			// factors. Publishing the global switch must follow the durable change.
-			if (totpVal === '0') {
-				const user = (await import('../entity/user')).default;
-				await orm(c).update(user).set({
-					totpEnabled: 0,
-					totpSecret: '',
-					totpBackupCodes: '[]',
-					totpCreatedAt: '',
-					securityKeys: '[]',
-					authVersion: sql`${user.authVersion} + 1`,
-					passkeyHistory: sql`CASE WHEN ${user.securityKeys} NOT IN ('', '[]') THEN 1 ELSE ${user.passkeyHistory} END`
-				}).run();
-				console.log(JSON.stringify({ auditEvent: 'GLOBAL_TOTP_DISABLED_ALL_USERS_PURGED', timestamp: new Date().toISOString() }));
-			}
-			await c.env.kv.put('setting_totp_status', totpVal);
-		}
-
 		if (params.publicProfile !== undefined) {
 			params.publicProfile = Number(params.publicProfile) === 1 ? 1 : 0;
 		}
@@ -793,8 +721,38 @@ const settingService = {
 			}
 		}
 
-		if (Object.keys(updateData).length > 0) {
-			await orm(c).update(settingEntity).set(updateData).run();
+		const settingUpdate = Object.keys(updateData).length
+			? orm(c).update(settingEntity).set(updateData)
+			: null;
+		if (params.totp !== undefined) {
+			const userDb = getUserDb(c);
+			const statements = [];
+			if (settingUpdate) {
+				const { sql: query, params: values } = settingUpdate.toSQL();
+				statements.push(userDb.prepare(query).bind(...values));
+			}
+			// Evaluate the mode after the setting update inside the same D1 batch.
+			const optional = "EXISTS (SELECT 1 FROM setting WHERE all_mail_mode = 1)";
+			const disable = params.totp === 0 || params.totp === '0';
+			if (disable) {
+				statements.push(userDb.prepare(`
+					UPDATE user SET totp_enabled=0, totp_secret='', totp_backup_codes='[]',
+						totp_created_at='', security_keys='[]', auth_version=auth_version+1,
+						passkey_history=CASE WHEN security_keys NOT IN ('', '[]') THEN 1 ELSE passkey_history END
+					WHERE ${optional}
+				`));
+			}
+			statements.push(userDb.prepare(`
+				INSERT INTO setting_ext (key, value)
+				VALUES (?, CASE WHEN ? = 1 AND ${optional} THEN '0' ELSE '1' END)
+				ON CONFLICT(key) DO UPDATE SET value = excluded.value
+			`).bind(TOTP_ENABLED_EXT_KEY, Number(disable)));
+			const results = await userDb.batch(statements);
+			if (disable && results.at(-2)?.meta?.changes) {
+				console.log(JSON.stringify({ auditEvent: 'GLOBAL_TOTP_DISABLED_ALL_USERS_PURGED', timestamp: new Date().toISOString() }));
+			}
+		} else if (settingUpdate) {
+			await settingUpdate.run();
 		}
 
 		if (

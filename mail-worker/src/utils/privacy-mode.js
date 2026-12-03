@@ -1,6 +1,7 @@
 import { getUserDb } from './db-accessor.js';
 
 export const PRIVACY_EPOCH_EXT_KEY = 'allMailPrivacyEpoch';
+export const TOTP_ENABLED_EXT_KEY = 'totpEnabled';
 const PRIVACY_STATE_REQ_KEY = '__epomail_authoritative_privacy_state__';
 
 export function invalidateRequestPrivacyState(c) {
@@ -59,73 +60,45 @@ function getAuthoritativeUserReader(c) {
  * all_mail_mode is invalid, or allMailPrivacyEpoch is invalid.
  */
 export async function readAuthoritativePrivacyState(c, { bypassRequestCache = false } = {}) {
-	if (!bypassRequestCache && typeof c?.get === 'function') {
-		const cached = c.get(PRIVACY_STATE_REQ_KEY);
-		if (cached && typeof cached === 'object') {
-			return cached;
-		}
+	if (!bypassRequestCache) {
+		const cached = c?.get?.(PRIVACY_STATE_REQ_KEY);
+		if (cached) return cached;
 	}
-	const reader = getAuthoritativeUserReader(c);
-	if (!reader) {
-		return { valid: false, epochValid: false, mode: null, privacyEpoch: null, reason: 'missing_user_db' };
-	}
+	const policy = readPrivacyState(c);
+	if (!bypassRequestCache) c?.set?.(PRIVACY_STATE_REQ_KEY, policy);
+	return policy;
+}
+
+async function readPrivacyState(c) {
 	try {
+		const reader = getAuthoritativeUserReader(c);
+		if (!reader) return invalidState('missing_user_db');
 		const row = await reader.prepare(`
-			SELECT
-				(SELECT all_mail_mode FROM setting LIMIT 1) AS allMailMode,
+			SELECT all_mail_mode AS allMailMode,
 				(SELECT value FROM setting_ext WHERE key = ? LIMIT 1) AS privacyEpoch,
-				(SELECT COUNT(*) FROM setting) AS settingCount
-		`).bind(PRIVACY_EPOCH_EXT_KEY).first();
+				(SELECT value FROM setting_ext WHERE key = ? LIMIT 1) AS totpEnabled
+			FROM setting LIMIT 1
+		`).bind(PRIVACY_EPOCH_EXT_KEY, TOTP_ENABLED_EXT_KEY).first();
 
-		if (!row || Number(row.settingCount || 0) < 1) {
-			const res = { valid: false, epochValid: false, mode: null, privacyEpoch: null, reason: 'missing_setting_row' };
-			if (typeof c?.set === 'function') c.set(PRIVACY_STATE_REQ_KEY, res);
-			return res;
-		}
-
+		if (!row) return invalidState('missing_setting_row');
 		const mode = parseAllMailMode(row.allMailMode);
-		if (mode === null) {
-			const res = { valid: false, epochValid: false, mode: null, privacyEpoch: null, reason: 'invalid_all_mail_mode' };
-			if (typeof c?.set === 'function') c.set(PRIVACY_STATE_REQ_KEY, res);
-			return res;
-		}
-
+		if (mode === null) return invalidState('invalid_all_mail_mode');
 		const privacyEpoch = parsePrivacyEpoch(row.privacyEpoch);
-		const res = {
+		return {
 			valid: true,
 			epochValid: privacyEpoch !== null,
 			mode,
 			privacyEpoch,
+			totpEnabled: mode !== 1 || row.totpEnabled !== '0',
 			reason: privacyEpoch === null ? 'invalid_or_missing_privacy_epoch' : null
 		};
-		if (typeof c?.set === 'function') c.set(PRIVACY_STATE_REQ_KEY, res);
-		return res;
 	} catch (error) {
-		return { valid: false, epochValid: false, mode: null, privacyEpoch: null, reason: 'd1_read_error', error };
+		return { ...invalidState('d1_read_error'), error };
 	}
 }
 
-/**
- * For services that may run in lightweight unit-test mocks without a D1 `setting` table
- * (e.g. mocked `settingService.query`), prefer authoritative D1 whenever `setting` exists,
- * falling back to strict parsing of the provided setting snapshot only if D1 has no `setting` table.
- * Any missing/invalid mode or D1 error still fails closed (`null`).
- */
-export async function resolvePrivacyModePreferAuthoritative(c, fallbackSetting = null) {
-	const reader = getAuthoritativeUserReader(c);
-	if (reader) {
-		try {
-			const row = await reader.prepare(`SELECT all_mail_mode AS allMailMode FROM setting LIMIT 1`).first();
-			if (!row) return null;
-			return parseAllMailMode(row.allMailMode);
-		} catch (error) {
-			const msg = String(error?.message || error || '');
-			if (!msg.includes('no such table')) {
-				return null;
-			}
-		}
-	}
-	return parseAllMailMode(fallbackSetting?.allMailMode);
+function invalidState(reason) {
+	return { valid: false, epochValid: false, mode: null, privacyEpoch: null, totpEnabled: true, reason };
 }
 
 /**
@@ -160,6 +133,5 @@ export default {
 	parsePrivacyEpoch,
 	invalidateRequestPrivacyState,
 	readAuthoritativePrivacyState,
-	resolvePrivacyModePreferAuthoritative,
 	bumpAllMailPrivacyEpoch
 };

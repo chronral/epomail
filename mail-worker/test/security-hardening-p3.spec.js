@@ -79,8 +79,13 @@ describe('Phase 3 security hardening: safeLogger & upstream error sanitization',
 
 		const admin = 'unit-telegram-admin@example.test';
 		vi.spyOn(userService, 'selectById').mockResolvedValue({ email: admin, status: 0, isDel: 0 });
-		vi.spyOn(settingService, 'query').mockResolvedValue({ allMailMode: 0 });
-		await expect(telegramService.testPersonalBot({ env: { ...env, admin }, req: { header: () => '' } }, {
+		const userDb = env.NOTICE_USER_DB;
+		await userDb.batch([
+			userDb.prepare('CREATE TABLE IF NOT EXISTS setting (all_mail_mode INTEGER)'),
+			userDb.prepare('CREATE TABLE IF NOT EXISTS setting_ext (key TEXT PRIMARY KEY, value TEXT NOT NULL)'),
+			userDb.prepare('INSERT INTO setting (all_mail_mode) VALUES (0)')
+		]);
+		await expect(telegramService.testPersonalBot({ env: { ...env, USER_DB: userDb, admin }, req: { header: () => '' } }, {
 			scope: 'system', botToken: '12345678:ABCDEFGHIJKLMNOPQRSTUVWXYZ12345',
 			chatId: '9999'
 		}, 1)).rejects.toMatchObject({ message: 'Telegram API 返回错误 (400)' });

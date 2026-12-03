@@ -8,7 +8,7 @@ import reqUtils from '../utils/req-utils.js';
 import emailUtils from '../utils/email-utils.js';
 import { emailConst, isDel } from '../const/entity-const.js';
 import emailCryptoUtils from '../utils/email-crypto-utils.js';
-import KvConst from '../const/kv-const.js';
+import { readAuthoritativePrivacyState } from '../utils/privacy-mode.js';
 import {
   SECURITY_EVENT_TYPES,
   renderSecurityNoticeEmail
@@ -268,13 +268,7 @@ const securityNoticeService = {
       };
 
       // Apply the configured server-side encryption policy to stored notice fields
-      let allMailMode = 1;
-      try {
-        const cachedSetting = await c.env?.kv?.get?.(KvConst.SETTING, { type: 'json' });
-        if (cachedSetting && cachedSetting.allMailMode !== undefined) {
-          allMailMode = Number(cachedSetting.allMailMode);
-        }
-      } catch (e) {}
+      const { mode: allMailMode } = await readAuthoritativePrivacyState(c);
 
       if (emailCryptoUtils.shouldEncryptEmail(allMailMode, emailPayload)) {
         const cryptoKey = await emailCryptoUtils.getUserEmailCryptoKey(c.env, userId);

@@ -1,3 +1,4 @@
+import { readAuthoritativePrivacyState } from '../utils/privacy-mode.js';
 import { getMailDb, getEnv } from '../utils/db-accessor.js';
 import { mailTransactionGuard } from '../utils/mail-transaction.js';
 import { emailConst } from '../const/entity-const.js';
@@ -75,11 +76,6 @@ function expiry(folder, days) {
 	};
 }
 
-function mailMode(settings) {
-	const mode = Number(settings?.allMailMode ?? 0);
-	return [0, 1, 2].includes(mode) ? mode : 0;
-}
-
 function transition(kind, row) {
 	if (kind === 'trash') {
 		if (row.is_del !== 0) return null;
@@ -139,7 +135,7 @@ async function changeOwned(c, params, userId, kind) {
 	const uid = ownerId(userId);
 	const ids = emailIds(params?.emailIds);
 	if (!ids.length) return [];
-	const mode = mailMode(await settingService.query(c));
+	const { mode } = await readAuthoritativePrivacyState(c);
 	const keys = new Map();
 	const changed = [];
 	const projection = [...SNAPSHOT_COLUMNS, ...(mode === 1 ? [] : CONTENT_COLUMNS)].map(column => `e.${column}`).join(',');
@@ -379,6 +375,7 @@ export async function clearNoOne(c, { days = 7, limit = 50 } = {}) {
  */
 export async function clearTrashAndSpam(c) {
 	const settings = await settingService.query(c);
+	const { mode } = await readAuthoritativePrivacyState(c);
 	const configuredDays = Number(settings?.spamRetentionDays);
 	const days = Number.isSafeInteger(configuredDays) && configuredDays > 0 ? configuredDays : 7;
 	const db = getMailDb(c);
@@ -390,7 +387,7 @@ export async function clearTrashAndSpam(c) {
 	let spamMoved = 0;
 	const keys = new Map();
 	for (const row of spam.results || []) {
-		if (await changeSnapshot(c, row, 'trash', mailMode(settings), keys, spamExpiry)) spamMoved++;
+		if (await changeSnapshot(c, row, 'trash', mode, keys, spamExpiry)) spamMoved++;
 	}
 	const trashExpiry = expiry('trash', 7);
 	const trash = await db.prepare(`SELECT ${STATE_COLUMNS.map(column => `e.${column}`).join(',')} FROM email e

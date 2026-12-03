@@ -6,7 +6,7 @@ import attService from '../service/att-service';
 import constant from '../const/constant';
 import fileUtils from '../utils/file-utils';
 import { emailConst, isDel, settingConst } from '../const/entity-const';
-import { resolvePrivacyModePreferAuthoritative } from '../utils/privacy-mode.js';
+import { readAuthoritativePrivacyState } from '../utils/privacy-mode.js';
 import emailUtils from '../utils/email-utils';
 import roleService from '../service/role-service';
 import userService from '../service/user-service';
@@ -92,7 +92,6 @@ export async function email(message, env, ctx) {
 			blackFrom,
 			aiCode,
 			aiCodeFilter,
-			allMailMode,
 			userTgForward,
 			userEmailForward,
 			domainList
@@ -329,7 +328,7 @@ export async function email(message, env, ctx) {
 					isDel: isDelVal,
 					isSpam: isSpamVal,
 					attachmentRows: stagedAttachments.rows,
-					forwardPlan: await forwardPlan({ env }, { userEmailForward, allMailMode, domainList }, {
+					forwardPlan: await forwardPlan({ env }, { userEmailForward, domainList }, {
 						userId: account?.userId, accountId: account?.accountId, toEmail: message.to, sendEmail: email.from.address, isDel: isDelVal
 					})
 				});
@@ -346,7 +345,7 @@ export async function email(message, env, ctx) {
 				throw error;
 			}
 
-			const sysMailMode = await resolvePrivacyModePreferAuthoritative({ env }, { allMailMode });
+			const { mode: sysMailMode } = await readAuthoritativePrivacyState({ env });
 
 
 		const systemRuleMatches = ruleType !== settingConst.ruleType.RULE ||

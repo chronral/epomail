@@ -1,3 +1,4 @@
+import { readAuthoritativePrivacyState } from '../utils/privacy-mode.js';
 import { userOrm as orm } from '../entity/orm';
 import { auditLog } from '../entity/audit-log';
 import user from '../entity/user';
@@ -568,7 +569,7 @@ const auditService = {
 		}
 
 		// Check mode: allMailMode (1: All, 0: Privacy, 2: Encrypted at rest)
-		const allMailMode = Number(settings?.allMailMode ?? 1);
+		const { mode: allMailMode } = await readAuthoritativePrivacyState(c);
 
 		// 第二轮修复：批量附加独立申诉台账轮次 (R1/R2/R3... 可区分，含各轮办理结果)。
 		// 仅读取，不改写任何既有行语义；台账缺失（旧库未升级）时静默返回空数组。

@@ -539,13 +539,12 @@ describe('S1 AUTH-PRIVACY-FINAL reproduction & closure', () => {
 		const afterSet = await readAuthoritativePrivacyState(cMemo);
 		expect(afterSet.mode).toBe(2);
 
-		// settingService.isTotpEnabled fails closed when allMailMode is missing/invalid even if KV sets setting_totp_status='0'
-		await env.kv.put('setting_totp_status', '0');
-		expect(await settingService.isTotpEnabled(makeContext(), { allMailMode: null })).toBe(true);
-		expect(await settingService.isTotpEnabled(makeContext(), { allMailMode: undefined })).toBe(true);
-		expect(await settingService.isTotpEnabled(makeContext(), { allMailMode: 'invalid' })).toBe(true);
-		expect(await settingService.isTotpEnabled(makeContext(), { allMailMode: 1 })).toBe(false);
-		await env.kv.delete('setting_totp_status');
+		// The global switch is read from D1, and only mode 1 may disable it.
+		await env.db.prepare("INSERT OR REPLACE INTO setting_ext (key,value) VALUES ('totpEnabled','0')").run();
+		for (const [mode, enabled] of [[0, true], [2, true], ['', true], ['invalid', true], [1, false]]) {
+			await env.db.prepare('UPDATE setting SET all_mail_mode=?').bind(mode).run();
+			expect(await settingService.isTotpEnabled(makeContext())).toBe(enabled);
+		}
 
 		// Legacy v=1 and v=2 tokens without aid/av (both unassigned uid=0 and cross-user uid>0) are retired (404)
 		const exp = Math.floor(Date.now() / 1000) + 120;
