@@ -149,9 +149,21 @@ export async function assertSafePublicUrl(urlStr, {
 	if (typeof fetchImpl !== 'function') return false;
 
 	const timeoutSignal = AbortSignal.timeout(Math.max(1, Number(timeoutMs) || 3000));
-	const effectiveSignal = signal && typeof AbortSignal.any === 'function'
-		? AbortSignal.any([timeoutSignal, signal])
-		: timeoutSignal;
+	let effectiveSignal = timeoutSignal;
+	if (signal) {
+		if (typeof AbortSignal.any === 'function') {
+			effectiveSignal = AbortSignal.any([timeoutSignal, signal]);
+		} else {
+			const ctrl = new AbortController();
+			const abortFrom = src => {
+				if (!ctrl.signal.aborted) ctrl.abort(src.reason || new Error('Aborted'));
+			};
+			if (signal.aborted) abortFrom(signal);
+			else signal.addEventListener('abort', () => abortFrom(signal), { once: true });
+			timeoutSignal.addEventListener('abort', () => abortFrom(timeoutSignal), { once: true });
+			effectiveSignal = ctrl.signal;
+		}
+	}
 
 	let publicAnswer = false;
 	const records = await Promise.all(['A', 'AAAA'].map(async (type) => {
@@ -160,14 +172,19 @@ export async function assertSafePublicUrl(urlStr, {
 				`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(hostname)}&type=${type}`,
 				{ headers: { accept: 'application/dns-json' }, signal: effectiveSignal }
 			);
-			if (!response?.ok) return null;
-			return await response.json().catch(() => null);
+			if (!response?.ok) return { ok: false, data: null };
+			const data = await response.json().catch(() => null);
+			if (!data || typeof data !== 'object') return { ok: false, data: null };
+			if (data.Status !== undefined && data.Status !== 0 && data.Status !== 3) {
+				return { ok: false, data: null };
+			}
+			return { ok: true, data };
 		} catch (_) {
-			return null;
+			return { ok: false, data: null };
 		}
 	}));
-	for (const data of records) {
-		if (!data) continue;
+	if (records.some(record => !record.ok)) return false;
+	for (const { data } of records) {
 		for (const answer of data?.Answer || []) {
 			const value = String(answer?.data || '').trim().replace(/\.$/, '');
 			if (!value) continue;

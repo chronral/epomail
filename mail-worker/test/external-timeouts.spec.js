@@ -168,4 +168,67 @@ describe('external requests have deadlines through response bodies', () => {
 			fetchImpl: async () => Response.json({ Answer: [{ data: '10.0.0.1' }] })
 		})).toBe(false);
 	});
+
+	it('rejects private/reserved/mixed A/AAAA answers and single-sided DoH failures strictly', async () => {
+		const { assertSafePublicUrl } = await import('../src/utils/url-utils.js');
+		const dnsResp = (answers, status = 0) => Response.json({ Status: status, Answer: answers.map(data => ({ data })) });
+
+		// Public IPv4-only host (A has public IP, AAAA returns empty NOERROR) -> allowed
+		expect(await assertSafePublicUrl('https://ipv4-only.example.com', {
+			fetchImpl: async (url) => new URL(url).searchParams.get('type') === 'A'
+				? dnsResp(['93.184.216.34'])
+				: dnsResp([])
+		})).toBe(true);
+
+		// Mixed public A + private AAAA -> rejected
+		expect(await assertSafePublicUrl('https://mixed-v4-v6.example.com', {
+			fetchImpl: async (url) => new URL(url).searchParams.get('type') === 'A'
+				? dnsResp(['93.184.216.34'])
+				: dnsResp(['fd00::1'])
+		})).toBe(false);
+
+		// Mixed public + private within A -> rejected
+		expect(await assertSafePublicUrl('https://mixed-a.example.com', {
+			fetchImpl: async (url) => new URL(url).searchParams.get('type') === 'A'
+				? dnsResp(['93.184.216.34', '10.0.0.2'])
+				: dnsResp([])
+		})).toBe(false);
+
+		// Private & reserved addresses across A / AAAA -> all rejected
+		for (const badAddr of ['10.0.0.1', '127.0.0.1', '169.254.169.254', '100.64.0.1', '224.0.0.1', '240.0.0.1', '::1', 'fc00::1', 'fe80::1', 'ff02::1', '::ffff:10.0.0.1']) {
+			expect(await assertSafePublicUrl('https://bad-target.example.com', {
+				fetchImpl: async (url) => {
+					const t = new URL(url).searchParams.get('type');
+					if (badAddr.includes(':')) return t === 'AAAA' ? dnsResp([badAddr]) : dnsResp([]);
+					return t === 'A' ? dnsResp([badAddr]) : dnsResp([]);
+				}
+			}), badAddr).toBe(false);
+		}
+
+		// Single-sided resolution failures MUST reject (fail-closed)
+		expect(await assertSafePublicUrl('https://partial-500.example.com', {
+			fetchImpl: async (url) => new URL(url).searchParams.get('type') === 'A'
+				? dnsResp(['93.184.216.34'])
+				: new Response('upstream error', { status: 500 })
+		})).toBe(false);
+
+		expect(await assertSafePublicUrl('https://partial-throw.example.com', {
+			fetchImpl: async (url) => {
+				if (new URL(url).searchParams.get('type') === 'A') return dnsResp(['93.184.216.34']);
+				throw new Error('AAAA DoH socket timeout');
+			}
+		})).toBe(false);
+
+		expect(await assertSafePublicUrl('https://partial-servfail.example.com', {
+			fetchImpl: async (url) => new URL(url).searchParams.get('type') === 'A'
+				? dnsResp(['93.184.216.34'])
+				: dnsResp([], 2)
+		})).toBe(false);
+
+		expect(await assertSafePublicUrl('https://partial-a-fail.example.com', {
+			fetchImpl: async (url) => new URL(url).searchParams.get('type') === 'AAAA'
+				? dnsResp(['2606:4700:4700::1111'])
+				: new Response('bad gateway', { status: 502 })
+		})).toBe(false);
+	});
 });

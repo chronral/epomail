@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+import { env } from 'cloudflare:test';
 import s3 from '../src/service/s3-service.js';
 import storageScanService from '../src/service/storage-scan-service.js';
 import settingService from '../src/service/setting-service.js';
 import r2Service from '../src/service/r2-service.js';
+import userService from '../src/service/user-service.js';
 import signer from '../src/utils/s3-signer.js';
 import { fetchMock } from 'cloudflare:test';
 
@@ -165,6 +167,112 @@ describe('S3 per-object results', () => {
 			expect(scanRes.storage.s3.ok).toBe(false);
 		} finally {
 			vi.restoreAllMocks();
+		}
+	});
+
+	it('aborts stalled ReadableStream response body, surfaces cleanup failure without hiding it, and verifies probe object state', async () => {
+		const bucketObjects = new Map();
+		const runProbeWithCleanupBehavior = async (cleanupFails) => {
+			let bodyCanceled = false;
+			const send = vi.fn().mockImplementation(async (cmd) => {
+				if (cmd.constructor.name === 'PutObjectCommand') {
+					bucketObjects.set(cmd.input.Key, cmd.input.Body);
+					return {};
+				}
+				if (cmd.constructor.name === 'GetObjectCommand') {
+					const stream = new ReadableStream({
+						start(controller) {
+							controller.enqueue(new TextEncoder().encode('{"partial":'));
+						},
+						cancel() {
+							bodyCanceled = true;
+						}
+					});
+					const resp = new Response(stream, { status: 200 });
+					return {
+						Body: {
+							transformToString: () => resp.text(),
+							cancel: () => stream.cancel().catch(() => { bodyCanceled = true; })
+						}
+					};
+				}
+				if (cmd.constructor.name === 'DeleteObjectCommand') {
+					if (cleanupFails) throw new Error('Bucket DeleteObject 403 AccessDenied');
+					bucketObjects.delete(cmd.input.Key);
+					return {};
+				}
+				return {};
+			});
+			const res = await s3.testConnection.call({ client: async () => ({ send }) }, config, {
+				deadlineMs: 160,
+				cleanupReserveMs: 50
+			});
+			return { res, bodyCanceled };
+		};
+
+		const cleanRun = await runProbeWithCleanupBehavior(false);
+		expect(cleanRun.res.ok).toBe(false);
+		expect(cleanRun.res.steps.write).toBe('passed');
+		expect(cleanRun.res.steps.read).toBe('failed');
+		expect(cleanRun.res.steps.cleanup).toBe('passed');
+		expect(cleanRun.bodyCanceled).toBe(true);
+		expect(bucketObjects.size).toBe(0);
+
+		const dirtyRun = await runProbeWithCleanupBehavior(true);
+		expect(dirtyRun.res.ok).toBe(false);
+		expect(dirtyRun.res.steps.write).toBe('passed');
+		expect(dirtyRun.res.steps.read).toBe('failed');
+		expect(dirtyRun.res.steps.cleanup).toBe('failed');
+		expect(dirtyRun.res.message).toContain('cleanup=failed');
+		expect(bucketObjects.size).toBe(1);
+	});
+
+	it('updateUserStorage (PUT /my/storage path) rejects private endpoints and surfaces cleanup failure without persisting config', async () => {
+		await env.db.batch([
+			env.db.prepare(`CREATE TABLE IF NOT EXISTS user (
+				user_id INTEGER PRIMARY KEY,
+				email TEXT NOT NULL,
+				type INTEGER NOT NULL DEFAULT 2,
+				status INTEGER NOT NULL DEFAULT 0,
+				is_del INTEGER NOT NULL DEFAULT 0,
+				byo_storage_enabled INTEGER NOT NULL DEFAULT 0,
+				byo_storage_config TEXT NOT NULL DEFAULT '{}'
+			)`),
+			env.db.prepare(`CREATE TABLE IF NOT EXISTS attachments (att_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL)`),
+			env.db.prepare(`CREATE TABLE IF NOT EXISTS email (email_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL)`),
+			env.db.prepare(`CREATE TABLE IF NOT EXISTS object_deletion_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, status TEXT DEFAULT 'pending')`)
+		]);
+		await env.db.prepare(`INSERT OR REPLACE INTO user (user_id, email, type, status, is_del, byo_storage_enabled, byo_storage_config) VALUES (701, 'byo@example.com', 2, 0, 0, 0, '{}')`).run();
+		vi.spyOn(settingService, 'query').mockResolvedValue({ userByoStorage: 1 });
+		const ctx = { env };
+		try {
+			await expect(userService.updateUserStorage(ctx, 701, {
+				bucket: 'test',
+				endpoint: 'https://127.0.0.1:9000',
+				region: 'us-east-1',
+				s3AccessKey: 'ak',
+				s3SecretKey: 'sk'
+			})).rejects.toThrow(/内网地址/);
+
+			vi.spyOn(s3, 'testConnection').mockResolvedValueOnce({
+				ok: false,
+				steps: { write: 'passed', read: 'failed', sign: 'passed', delete: 'skipped', cleanup: 'failed' },
+				message: 'write=passed, read=failed, sign=passed, delete=skipped, cleanup=failed'
+			});
+			await expect(userService.updateUserStorage(ctx, 701, {
+				bucket: 'test',
+				endpoint: 'https://93.184.216.34',
+				region: 'us-east-1',
+				s3AccessKey: 'ak',
+				s3SecretKey: 'sk'
+			})).rejects.toThrow(/cleanup=failed/);
+
+			const row = await env.db.prepare(`SELECT byo_storage_enabled, byo_storage_config FROM user WHERE user_id = 701`).first();
+			expect(row.byo_storage_enabled).toBe(0);
+			expect(row.byo_storage_config).toBe('{}');
+		} finally {
+			vi.restoreAllMocks();
+			await env.db.prepare(`DELETE FROM user WHERE user_id = 701`).run();
 		}
 	});
 });
