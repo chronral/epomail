@@ -1,3 +1,19 @@
+### EpoMail RC-FINAL-V4 S1–S4 补强闭环与全量本地回归报告 (`CODE_SHA: de6ef0a`, 2026-12-03)
+*   **关联提交 (Git Commit)**:
+    - 代码基线 (`CODE_SHA`): `de6ef0a2cafba766b875e8082df328a63128c801` (Short: `de6ef0a`，在 `17da6f8` 后依次包含 `77e9ebe` S1、`ff97eca` S3、`4357264` S4、`de6ef0a` S2)
+    - 入口基线 (`BASE_SHA`): `0ff459330e90fd81203e912005150c77ab08028b` (Short: `0ff4593`)
+*   **专项文档索引 (Detailed Doc)**: `doc/release/RC-FINAL-V3-2026-12-02.md`（第 6 节 RC-FINAL-V4 补强验收记录）
+*   **体检/审计范围与方法 (Scope & Methodology)**:
+    1. 范围与环境：隔离 worktree `/home/shijian/projects/epocanvas-mail-rc-20261202`（`staging/rc-clean-20261201-v2`）、Rust `1.96.0`（`commit-hash: ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96`, `rustcSha256: ba4b837efb6612dfa8d941c5a72b8a50d1d03a0f36216743b173949aa8d9eb75`）、Vitest `workerd` 71 文件、Node 契约/54 向量、Playwright Chromium 与 `EPOMAIL_CANDIDATE_DIR` 解包全真栈。
+    2. 工具与脚本：`GIT_NO_REPLACE_OBJECTS=1` Gitleaks `v8.24.3`、`scripts/build-pbkdf2-wasm.mjs --check`、`scripts/bench-pbkdf2-workerd.mjs`、`scripts/package-candidate.mjs`、六语门禁套件与 Playwright 全栈套件。
+*   **核心发现与缺陷矩阵 (Key Findings & Matrix)**:
+    - **[S1 已闭环于 `77e9ebe`]**: 消除同请求内 `readAuthoritativePrivacyState` N+1 D1 重复查询，并在 `settingService.set` 后即时失效请求级缓存；补齐 `isTotpEnabled` / 搜索 `parseAllMailMode !== 1` Fail-Closed；验证 `KV=0/2 vs D1=1` 与 `KV=1 vs D1=0/2` 双向及 `v1/v2` 立即退役。
+    - **[S3 已闭环于 `ff97eca`]**: 将 `email-service.js` 外发回退键改为任务确定性幂等键 `buildOutboundTaskFallbackKey`，消除重试孤儿；验证租约到期接管、陈旧 Worker 晚到成功/失败隔离与重复删除幂等。
+    - **[S4 已闭环于 `4357264`]**: 修复 `url-utils.js` `assertSafePublicUrl` 对单侧 `A`/`AAAA` 失败（HTTP 非 2xx、异常、`SERVFAIL`/`REFUSED`）静默放行缺陷；验证慢 `ReadableStream` 响应体中止、cleanup 失败显式上浮及 `updateUserStorage` (`PUT /my/storage`) 安全拒绝。
+    - **[S2 已闭环于 `de6ef0a`]**: 在 `README.md` 诚实记录历史 8,096B 二进制不可追溯；在 `build-pbkdf2-wasm.mjs` 强制校验 `commitHash`、`rustc` SHA-256 与 10 个 `Cargo.lock` 校验和；54 组向量 100% 匹配 WebCrypto / `@noble/hashes` / Node OpenSSL；本地 `workerd` 210k 4 并发登录（20 样本）`p50=466.07ms`、`p95=532.17ms`、`errors=0`。
+*   **治理修复与回归结果 (Fixes & Verification)**:
+    - `CODE_SHA`（`de6ef0a`）全量通过：Worker **71/71 文件 `964/964`**、Node/契约 **`359/359`**、PBKDF2 兼容 **`43/43`**、登录 UI **typecheck + `36/36` + Playwright `17/17`**、候选归档 `epomail-candidate.tar.gz`（`sha256: 0836efa2aeb1eb22d826c713eb79548fb1e4ba5d7f8182b8994e9710db31502e`）解包后 Staging `--no-bundle --dry-run`、Smoke **`24/24`**、隐私 **`11/11`**、浏览器 **`47/47`** 及 `0ff4593..de6ef0a` 增量 Gitleaks **0 泄漏**，可交独立 QA（Public Beta / `master` 仍受既有人工门禁约束）。
+
 ### EpoMail RC-FINAL-V3 安全收口、确定性 RustCrypto WASM 与对象竞争闭环审计 (`CODE_SHA: 15fb18f`, 2026-12-02)
 *   **关联提交 (Git Commit)**:
     - 代码与候选产物基线 (`CODE_SHA`): `15fb18f6b133ee7d0dcf56a810aef4c5ccee01b9` (Short: `15fb18f`，含 S1 `0454420`、S2 `2af7ce8`、S3 `7cdea39`、S4 `15fb18f` 四笔独立提交)

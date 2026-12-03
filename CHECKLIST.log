@@ -1,3 +1,22 @@
+### EpoMail RC-FINAL-V4 S1–S4 补强闭环与全量本地回归 (`staging/rc-clean-20261201-v2`, 2026-12-03)
+*   **上线门禁警示**: **受控 Staging 候选 `GO (可交独立 QA / 云 Codex 重建验收)` / Public Beta 与 Production 维持严格 `NO-GO`**（待人工完成历史凭据吊销/轮换签退、第二位独立审批、远端 CI 与真实云端 Staging / 真机实测）。
+*   **关联提交 (Git Commit)**:
+    - 代码基线提交 (`CODE_SHA`): `de6ef0a2cafba766b875e8082df328a63128c801` (Short: `de6ef0a`)
+    - 本轮增量分段提交（基于 `17da6f8`）: `77e9ebe` (S1 隐私缓存复用与双向闭环) · `ff97eca` (S3 外发键任务幂等与租约接管) · `4357264` (S4 单侧 DoH 严格拒绝与流式清理) · `de6ef0a` (S2 工具链 SHA-256、54 交叉向量与 workerd 210k 压测)
+    - 初始入口基线 (`BASE_SHA`): `0ff459330e90fd81203e912005150c77ab08028b` (`0ff4593`)
+*   **部署环境 (Deployment)**: `本地隔离全真栈 / 候选归档打包解包与 Staging --no-bundle --dry-run（未触碰真实云端 Staging 或生产）`
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] S1 (`77e9ebe`): `privacy-mode.js` 新增单请求内 D1 隐私状态复用（`invalidateRequestPrivacyState` 于 `settingService.set` 即时失效，跨请求不复用）；`isTotpEnabled` 与搜索分支转为 `parseAllMailMode !== 1` Fail-Closed；补齐 `KV=0/2 vs D1=1` 与 `KV=1 vs D1=0/2` 双向、N+1 复用、search/CID/附件一致与 `v1/v2` 立即退役实测。
+    - [x] S3 (`ff97eca`): `email-service.js` 外发回退键改用任务稳定幂等键 `buildOutboundTaskFallbackKey`（`out-<taskId>--<index>-<hash><ext>`）消除重试孤儿；实测租约到期接管、陈旧 Worker 晚到成功/失败隔离与重复删除幂等性。
+    - [x] S4 (`4357264`): `url-utils.js` `assertSafePublicUrl` 严格拒绝任何单侧 `A`/`AAAA` 解析失败（HTTP 非 2xx、异常、`SERVFAIL/REFUSED` 等）并补全组合 `AbortSignal`；补测慢 `ReadableStream` 响应体中止、cleanup 失败显式上浮及 `updateUserStorage` (`PUT /my/storage`) 拒绝与未落库。
+    - [x] S2 (`de6ef0a`): `README.md` 明确记录原 8,096B 二进制不可追溯；`build-pbkdf2-wasm.mjs` 锁定 `commit-hash`、校验 `rustc` 二进制 SHA-256（`ba4b837e...`）与全部 10 个 `Cargo.lock` 三方校验和；`tests/pbkdf2-cooperative.test.mjs` 扩展至 **54** 组向量交叉校验 WebCrypto / `@noble/hashes` / Node OpenSSL；新增 `scripts/bench-pbkdf2-workerd.mjs` 实测本地 `workerd` 210k 4 并发登录（20 样本 `p50=466.07ms`, `p95=532.17ms`, `errors=0`；对照 `@noble/hashes` `p50=730.29ms`, `p95=1447.50ms`）。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] Tier 0–1 静态与构建核验：`git diff --check`、`check-staged-files --all`、`secret-scan`（1,541 文件 0 泄漏）、`build-pbkdf2-wasm --check`（两干净目录构建一致 `24,383 B`, `sha256: 25ade2f6...`）、六语门禁（`3306×6` / `1950×6`, `161×6`, 0 缺失/0 硬编码）、登录 `typecheck`、`build-prod.mjs` 及 Wrangler `production`/`staging` `--dry-run` 全过（exit 0）
+    - [x] Tier 2 全量套件：Worker Vitest **71/71 文件 `964/964`**（461.52s）、Node/契约 **`359/359`**、`test-pbkdf2-cloud-compat` **`43/43`**、登录单测 **`36/36`** + Playwright **`17/17`**、`verify-production-readiness` `PASS=9 FAIL=0`、`verify-staging-config --sandbox-outbound` 通过（全部 exit 0）
+    - [x] Tier 3 候选归档与解包：`epomail-candidate.tar.gz` (`sha256: 0836efa2aeb1eb22d826c713eb79548fb1e4ba5d7f8182b8994e9710db31502e`)，`SOURCE_SHA=de6ef0a2cafba766b875e8082df328a63128c801`，解包 Staging `--no-bundle --dry-run`（`6204.38 KiB`, 443 assets）与 `cmp bundle/index.js` 通过（exit 0）
+    - [x] Tier 4–5 全真栈实测与清理：`EPOMAIL_CANDIDATE_DIR` 上 `fullstack-smoke` **`24/24`**、`privacy-fullstack` **`11/11`**（首跑第 10 项遇本地 Miniflare 5s keep-alive 瞬态 `ECONNRESET` 后重跑 11/11 全过）、`fullstack-browser-e2e` **`47/47`**；临时归档/目录与测试数据全部物理清理
+    - [x] 增量密钥扫描：`GIT_NO_REPLACE_OBJECTS=1 gitleaks git --log-opts="0ff459330e90fd81203e912005150c77ab08028b..de6ef0a2cafba766b875e8082df328a63128c801"` 扫描 9 提交 **0 命中**（exit 0）
+
 ### EpoMail RC-FINAL-V3 安全收口、确定性 WASM 与对象锁验收 (`staging/rc-clean-20261201-v2`, 2026-12-02)
 *   **上线门禁警示**: **受控 Staging 候选 `GO (Staging Candidate Ready)` / Public Beta 与 Production 维持严格 `NO-GO`**（待人工完成历史 Mailjet 与 `jwt_secret` 凭据吊销/轮换签退、第二位独立人工审批、受保护分支远端 CI 与真实云端 Staging E01–E10 / iPhone 真机实测）。
 *   **关联提交 (Git Commit)**:
