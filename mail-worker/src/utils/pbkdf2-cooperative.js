@@ -11,21 +11,25 @@ let wasmModulePromise = null;
 function loadWasmModule() {
 	if (!wasmModulePromise) {
 		wasmModulePromise = import('./pbkdf2-sha256.wasm')
-			.then(async (mod) => {
-				const candidate = mod?.default ?? mod;
-				return candidate instanceof WebAssembly.Module ? candidate : null;
-			})
-			.catch(async () => {
+			.then(mod => mod.default ?? mod, () => null)
+			.then(async candidate => {
+				if (candidate instanceof WebAssembly.Module) return candidate;
+				// workerd supplies a compiled Module. Node 24 imports an instance
+				// namespace, whose shared memory cannot serve independent requests.
 				try {
-					const { readFileSync } = await import('node:fs');
-					const bytes = readFileSync(new URL('./pbkdf2-sha256.wasm', import.meta.url));
-					return new WebAssembly.Module(bytes);
+					const { readFile } = await import('node:fs/promises');
+					const bytes = await readFile(new URL('./pbkdf2-sha256.wasm', import.meta.url));
+					return await WebAssembly.compile(bytes);
 				} catch {
 					return null;
 				}
 			});
 	}
 	return wasmModulePromise;
+}
+
+export async function pbkdf2Backend() {
+	return await loadWasmModule() ? 'wasm' : 'noble-fallback';
 }
 
 function writeChunked(memU8, ptr, cap, data, updateFn) {

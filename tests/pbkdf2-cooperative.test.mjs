@@ -2,13 +2,17 @@ import assert from 'node:assert/strict';
 import { pbkdf2Sync, webcrypto } from 'node:crypto';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { pbkdf2Sha256Cooperative } from '../mail-worker/src/utils/pbkdf2-cooperative.js';
+import { pbkdf2Backend, pbkdf2Sha256Cooperative } from '../mail-worker/src/utils/pbkdf2-cooperative.js';
 
 const require = createRequire(new URL('../mail-worker/package.json', import.meta.url));
 const { pbkdf2 } = require('@noble/hashes/pbkdf2.js');
 const { sha256 } = require('@noble/hashes/sha256.js');
 const enc = new TextEncoder();
 const toBytes = value => value instanceof Uint8Array ? value : enc.encode(value);
+
+test('loads the compiled Wasm backend in Node, including instance namespace imports', async () => {
+	assert.equal(await pbkdf2Backend(), 'wasm');
+});
 
 async function deriveWebCrypto(pwBytes, saltBytes, iterations, dkLen) {
 	const key = await webcrypto.subtle.importKey('raw', pwBytes, 'PBKDF2', false, ['deriveBits']);
