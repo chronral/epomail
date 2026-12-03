@@ -8,6 +8,7 @@ import { buildSignedObjectUrl, verifyObjectAccess } from '../src/utils/object-to
 import { persistSessionRecord } from '../src/utils/session-auth-store.js';
 import { authorizeTelegramRead } from '../src/service/telegram-share-service.js';
 import emailCryptoUtils from '../src/utils/email-crypto-utils.js';
+import { readAuthoritativePrivacyState } from '../src/utils/privacy-mode.js';
 
 function makeContext(overrides = {}) {
 	return {
@@ -449,5 +450,115 @@ describe('S1 AUTH-PRIVACY-FINAL reproduction & closure', () => {
 		expect(emailCryptoUtils.shouldEncryptEmail('', { isSpam: 1 })).toBe(true);
 		expect(emailCryptoUtils.shouldEncryptEmail('invalid', { status: 7 })).toBe(true);
 		expect(emailCryptoUtils.shouldEncryptEmail(0, { status: 7 })).toBe(false);
+	});
+
+	it('enforces bidirectional KV/D1 authority (KV=0/2 with D1=1), per-request D1 reuse without cross-request staleness, and unified list/latest/search/CID/attachment contract', async () => {
+		const { privKey, nooneKey } = await seedStandardFixtures(1);
+		const cidKey = 'attachments/s1-cid-inline.png';
+		createdKeys.add(cidKey);
+		await env.kv.put(cidKey, 'cid-png-bytes');
+		await env.db.prepare(
+			`INSERT OR REPLACE INTO email (email_id, user_id, account_id, subject, content, type, status, is_spam, is_del) VALUES (9009, 92, 920, 'victim-cid-secret', '<img src="{{domain}}attachments/s1-cid-inline.png">', 0, 0, 0, 0)`
+		).run();
+		await env.db.prepare(
+			`INSERT INTO attachments (user_id, email_id, account_id, key, filename, size, type, content_id) VALUES (92, 9009, 920, ?, 'cid.png', 13, 1, '<cid-1>')`
+		).bind(cidKey).run();
+
+		const adminUser = { userId: 91, email: 'admin@example.com', type: 1, status: 0, isDel: 0, authVersion: 2 };
+		const cSetup = makeContext();
+		await persistSessionRecord(cSetup, 91, { user: adminUser }, 'sess-bidir');
+		const jwtAdmin = await jwtUtils.generateToken(cSetup, { userId: 91, token: 'sess-bidir', authVersion: 2 }, 3600);
+
+		// Direction 1: KV=0 or KV=2 while authoritative D1=1 must allow Mode 1 access consistently
+		for (const staleKvMode of [0, 2]) {
+			await env.kv.put('setting:', JSON.stringify({ allMailMode: staleKvMode }));
+			const cReq = makeContext();
+			const listRes = await emailService.allList(cReq, { size: 20, subject: 'victim-cid-secret' });
+			expect(listRes.list.map(r => r.emailId)).toContain(9009);
+			const latestRes = await emailService.allEmailLatest(cReq, { emailId: 9008 });
+			expect(latestRes.map(r => r.emailId)).toContain(9009);
+			const owners = await attService.findAdminAllowedKeyOwners(cReq, [privKey, cidKey]);
+			expect(owners.get(privKey)).toBe(92);
+			expect(owners.get(cidKey)).toBe(92);
+			expect(await attService.isAdminAllowedAttachmentRead(cReq, cidKey, 92)).toBe(true);
+
+			const signRes = await SELF.fetch(`https://example.com/api/oss-url/${cidKey}`, { headers: { Authorization: jwtAdmin } });
+			expect(signRes.status).toBe(200);
+			const signedUrl = new URL((await signRes.json()).data.url, 'https://example.com');
+			expect((await SELF.fetch(signedUrl.toString())).status).toBe(200);
+		}
+
+		// Unified contract across search/list/latest/CID/attachment under Mode 0 and Mode 2
+		for (const restrictedMode of [0, 2]) {
+			await settingService.set(makeContext(), { allMailMode: restrictedMode });
+			const cCheck = makeContext();
+			const searchRes = await emailService.allList(cCheck, { size: 20, subject: 'victim-cid-secret' });
+			expect(searchRes.list).toEqual([]);
+			const latestRes = await emailService.allEmailLatest(cCheck, { emailId: 9008 });
+			expect(latestRes.map(r => r.emailId)).not.toContain(9009);
+			const batchRes = await (await SELF.fetch('https://example.com/api/oss-url/batch', {
+				method: 'POST',
+				headers: { Authorization: jwtAdmin, 'Content-Type': 'application/json' },
+				body: JSON.stringify({ keys: [cidKey, nooneKey] })
+			})).json();
+			expect(batchRes.data.urls[cidKey]).toBeUndefined();
+			if (restrictedMode === 0) {
+				expect(batchRes.data.urls[nooneKey]).toBeTruthy();
+			} else {
+				expect(batchRes.data.urls[nooneKey]).toBeUndefined();
+			}
+		}
+
+		// Per-request memoization: repeated calls on same request context hit D1 once,
+		// fresh context reads again, and settingService.set invalidates same-context cache.
+		await settingService.set(makeContext(), { allMailMode: 1 });
+		let policyQueryCount = 0;
+		const countingDb = {
+			prepare(sql) {
+				const stmt = env.db.prepare(sql);
+				if (String(sql).includes('all_mail_mode') && String(sql).includes('setting_ext')) {
+					policyQueryCount++;
+				}
+				return stmt;
+			}
+		};
+		const cMemo = makeContext();
+		cMemo.env = { ...env, db: countingDb };
+		const firstRead = await readAuthoritativePrivacyState(cMemo);
+		const secondRead = await readAuthoritativePrivacyState(cMemo);
+		expect(firstRead.mode).toBe(1);
+		expect(secondRead.mode).toBe(1);
+		expect(policyQueryCount).toBe(1);
+
+		const cFresh = makeContext();
+		cFresh.env = { ...env, db: countingDb };
+		await readAuthoritativePrivacyState(cFresh);
+		expect(policyQueryCount).toBe(2);
+
+		await settingService.set(cMemo, { allMailMode: 2 });
+		const afterSet = await readAuthoritativePrivacyState(cMemo);
+		expect(afterSet.mode).toBe(2);
+
+		// settingService.isTotpEnabled fails closed when allMailMode is missing/invalid even if KV sets setting_totp_status='0'
+		await env.kv.put('setting_totp_status', '0');
+		expect(await settingService.isTotpEnabled(makeContext(), { allMailMode: null })).toBe(true);
+		expect(await settingService.isTotpEnabled(makeContext(), { allMailMode: undefined })).toBe(true);
+		expect(await settingService.isTotpEnabled(makeContext(), { allMailMode: 'invalid' })).toBe(true);
+		expect(await settingService.isTotpEnabled(makeContext(), { allMailMode: 1 })).toBe(false);
+		await env.kv.delete('setting_totp_status');
+
+		// Legacy v=1 and v=2 tokens without aid/av (both unassigned uid=0 and cross-user uid>0) are retired (404)
+		const exp = Math.floor(Date.now() / 1000) + 120;
+		const enc = new TextEncoder();
+		const hmacKey = await crypto.subtle.importKey('raw', enc.encode(env.jwt_secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+		for (const ver of [1, 2]) {
+			for (const [k, uid] of [[nooneKey, 0], [privKey, 92]]) {
+				const sigBuf = await crypto.subtle.sign('HMAC', hmacKey, enc.encode(`epomail-object-v${ver}\n${k}\n${exp}\n${uid}`));
+				const sig = btoa(String.fromCharCode(...new Uint8Array(sigBuf))).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+				const legacyUrl = new URL(`https://example.com/oss/${k}?v=${ver}&exp=${exp}&uid=${uid}&sig=${sig}`);
+				expect(await verifyObjectAccess({ env }, k, legacyUrl)).toBeNull();
+				expect((await SELF.fetch(legacyUrl.toString())).status).toBe(404);
+			}
+		}
 	});
 });

@@ -1,6 +1,13 @@
 import { getUserDb } from './db-accessor.js';
 
 export const PRIVACY_EPOCH_EXT_KEY = 'allMailPrivacyEpoch';
+const PRIVACY_STATE_REQ_KEY = '__epomail_authoritative_privacy_state__';
+
+export function invalidateRequestPrivacyState(c) {
+	if (typeof c?.set === 'function') {
+		c.set(PRIVACY_STATE_REQ_KEY, null);
+	}
+}
 
 /**
  * Strictly parse allMailMode from D1 or configuration.
@@ -51,7 +58,13 @@ function getAuthoritativeUserReader(c) {
  * Fails closed (`valid: false`) if the database is unreadable, setting row is missing,
  * all_mail_mode is invalid, or allMailPrivacyEpoch is invalid.
  */
-export async function readAuthoritativePrivacyState(c) {
+export async function readAuthoritativePrivacyState(c, { bypassRequestCache = false } = {}) {
+	if (!bypassRequestCache && typeof c?.get === 'function') {
+		const cached = c.get(PRIVACY_STATE_REQ_KEY);
+		if (cached && typeof cached === 'object') {
+			return cached;
+		}
+	}
 	const reader = getAuthoritativeUserReader(c);
 	if (!reader) {
 		return { valid: false, epochValid: false, mode: null, privacyEpoch: null, reason: 'missing_user_db' };
@@ -65,22 +78,28 @@ export async function readAuthoritativePrivacyState(c) {
 		`).bind(PRIVACY_EPOCH_EXT_KEY).first();
 
 		if (!row || Number(row.settingCount || 0) < 1) {
-			return { valid: false, epochValid: false, mode: null, privacyEpoch: null, reason: 'missing_setting_row' };
+			const res = { valid: false, epochValid: false, mode: null, privacyEpoch: null, reason: 'missing_setting_row' };
+			if (typeof c?.set === 'function') c.set(PRIVACY_STATE_REQ_KEY, res);
+			return res;
 		}
 
 		const mode = parseAllMailMode(row.allMailMode);
 		if (mode === null) {
-			return { valid: false, epochValid: false, mode: null, privacyEpoch: null, reason: 'invalid_all_mail_mode' };
+			const res = { valid: false, epochValid: false, mode: null, privacyEpoch: null, reason: 'invalid_all_mail_mode' };
+			if (typeof c?.set === 'function') c.set(PRIVACY_STATE_REQ_KEY, res);
+			return res;
 		}
 
 		const privacyEpoch = parsePrivacyEpoch(row.privacyEpoch);
-		return {
+		const res = {
 			valid: true,
 			epochValid: privacyEpoch !== null,
 			mode,
 			privacyEpoch,
 			reason: privacyEpoch === null ? 'invalid_or_missing_privacy_epoch' : null
 		};
+		if (typeof c?.set === 'function') c.set(PRIVACY_STATE_REQ_KEY, res);
+		return res;
 	} catch (error) {
 		return { valid: false, epochValid: false, mode: null, privacyEpoch: null, reason: 'd1_read_error', error };
 	}
@@ -139,6 +158,7 @@ export default {
 	PRIVACY_EPOCH_EXT_KEY,
 	parseAllMailMode,
 	parsePrivacyEpoch,
+	invalidateRequestPrivacyState,
 	readAuthoritativePrivacyState,
 	resolvePrivacyModePreferAuthoritative,
 	bumpAllMailPrivacyEpoch

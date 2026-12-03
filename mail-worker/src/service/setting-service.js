@@ -89,7 +89,7 @@ import verifyRecordService from './verify-record-service';
 import userContext from '../security/user-context';
 import { isDualDbMode, getDbModeInfo, getUserDb } from '../utils/db-accessor';
 import { encryptProviderSecret } from '../utils/oauth-secret-crypto.js';
-import { parseAllMailMode, readAuthoritativePrivacyState, bumpAllMailPrivacyEpoch, PRIVACY_EPOCH_EXT_KEY } from '../utils/privacy-mode.js';
+import { parseAllMailMode, readAuthoritativePrivacyState, bumpAllMailPrivacyEpoch, invalidateRequestPrivacyState, PRIVACY_EPOCH_EXT_KEY } from '../utils/privacy-mode.js';
 
 // A deployment must opt in only after installing and verifying a compatible
 // PAT consumer. Revoking existing credentials never requires issuance.
@@ -508,7 +508,7 @@ const settingService = {
 			}
 		}
 		const mode = parseAllMailMode(settingRow.allMailMode);
-		if (mode === 0 || mode === 2) {
+		if (mode !== 1) {
 			return true;
 		}
 		let totpStatus = null;
@@ -803,6 +803,7 @@ const settingService = {
 		) {
 			await bumpAllMailPrivacyEpoch(getUserDb(c));
 		}
+		invalidateRequestPrivacyState(c);
 
 		const extUpdates = [
 			...Object.keys(AUDIT_EXT_DEFAULTS).filter(key => params[key] !== undefined),

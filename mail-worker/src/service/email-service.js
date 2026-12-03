@@ -234,7 +234,7 @@ const emailService = {
 
 		const settingData = await settingService.query(c);
 		const contentSearchRequested = Boolean(pSubject || pSubjectOrBody || pBody || pSizeAtLeast || pSizeAtMost || keyword);
-		const encryptedSearch = contentSearchRequested && Number(settingData.allMailMode) !== 1;
+		const encryptedSearch = contentSearchRequested && parseAllMailMode(settingData?.allMailMode) !== 1;
 		const parsedSizeAtLeast = pSizeAtLeast === null ? NaN : parseInt(pSizeAtLeast, 10);
 		const parsedSizeAtMost = pSizeAtMost === null ? NaN : parseInt(pSizeAtMost, 10);
 		const contentTerms = {
@@ -2461,8 +2461,6 @@ const emailService = {
 				)
 			);
 		}
-
-		conditions.push(ne(email.status, emailConst.status.SAVING));
 
 		const countConditions = [...conditions];
 
