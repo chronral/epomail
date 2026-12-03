@@ -35,9 +35,14 @@ function context() {
 // Only the data needed by the audit route is seeded; no service or storage mocks.
 beforeAll(async () => {
 	const c = context();
-	for (const migration of ['intDB', 'v1_1DB', 'v1_2DB', 'v1_3DB', 'v1_3_1DB', 'v1_4DB', 'v1_5DB', 'v1_6DB', 'v1_7DB']) {
+	for (const migration of ['intDB', 'v1_1DB', 'v1_2DB', 'v1_3DB', 'v1_3_1DB', 'v1_4DB', 'v1_5DB', 'v1_6DB', 'v1_7DB', 'v3_18DB']) {
 		await dbInit[migration](c);
 	}
+	const columns = (await env.db.prepare('PRAGMA table_info(setting)').all()).results;
+	if (!columns.some(column => column.name === 'all_mail_mode')) {
+		await env.db.prepare('ALTER TABLE setting ADD COLUMN all_mail_mode INTEGER NOT NULL DEFAULT 0').run();
+	}
+	await env.db.prepare('UPDATE setting SET all_mail_mode=1').run();
 	await auditService.ensureTables(c);
 }, 60000);
 
@@ -127,7 +132,7 @@ async function withAuditFixture(run) {
 	const batchId = `${PRIVATE}purge_batch`;
 	const circuitBreaker = { status: 'TRIPPED', tripped: true, message: `${PRIVATE}circuit_message` };
 	try {
-		await env.kv.put('setting:', JSON.stringify({ allMailMode: 1, resendTokens: {} }));
+		await env.kv.put('setting:', JSON.stringify({ resendTokens: {} }));
 		await env.kv.put('GLOBAL_CIRCUIT_BREAKER', JSON.stringify(circuitBreaker));
 		await env.db.prepare(`INSERT INTO role (role_id, name, role_code) VALUES (?, 'audit-dto-visitor', 'visitor'), (?, 'audit-dto-reviewer', 'moderator')`)
 			.bind(...ROLE_IDS).run();

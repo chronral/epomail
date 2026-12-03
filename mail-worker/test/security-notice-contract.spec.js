@@ -91,6 +91,11 @@ it('persists notices to the primary live inbox and stars only high-severity noti
     const columns = Object.values(getTableColumns(table)).map(col => col.name + ' ' + col.getSQLType() + (col.primary ? ' PRIMARY KEY' : ''));
     await db.prepare('CREATE TABLE ' + name + ' (' + columns.join(', ') + ')').run();
   }
+  await userDb.batch([
+    userDb.prepare('CREATE TABLE setting (all_mail_mode INTEGER NOT NULL)'),
+    userDb.prepare('CREATE TABLE setting_ext (key TEXT PRIMARY KEY, value TEXT NOT NULL)'),
+    userDb.prepare('INSERT INTO setting (all_mail_mode) VALUES (1)')
+  ]);
   const userId = 942, address = 'notice@example.test';
   await userDb.prepare('INSERT INTO user(user_id,email,is_del) VALUES(?,?,0)').bind(userId,address).run();
   await mailDb.batch([1,2,3].map(id => mailDb.prepare('INSERT INTO account(account_id,user_id,email,is_del) VALUES(?,?,?,?)').bind(id,userId,address,id === 1 ? 1 : 0)));

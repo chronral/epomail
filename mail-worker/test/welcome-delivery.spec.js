@@ -29,8 +29,9 @@ beforeAll(async () => {
 		const database = name === 'user' ? identity : mail;
 		await database.prepare(`CREATE TABLE ${name} (${fields.join(',')})`).run();
 	}
-	await identity.prepare("CREATE TABLE setting(global_email_config TEXT NOT NULL DEFAULT '{}')").run();
+	await identity.prepare("CREATE TABLE setting(global_email_config TEXT NOT NULL DEFAULT '{}', all_mail_mode INTEGER NOT NULL DEFAULT 1)").run();
 	await identity.prepare("INSERT INTO setting DEFAULT VALUES").run();
+	await identity.prepare("CREATE TABLE setting_ext(key TEXT PRIMARY KEY, value TEXT NOT NULL)").run();
 	await ensureMailReliabilitySchema(context());
 	for (const id of [1, 2, 3]) {
 		await identity.prepare('INSERT INTO user(user_id,email,type,status,is_del) VALUES (?,?,0,0,0)').bind(id,address(id)).run();
@@ -39,7 +40,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
 	vi.spyOn(settingService, 'refresh').mockResolvedValue(undefined);
-	vi.spyOn(settingService, 'query').mockResolvedValue({ allMailMode: 1, welcomeAutoSend: 1, welcomeExpireDays: 7 });
+	vi.spyOn(settingService, 'query').mockResolvedValue({ welcomeAutoSend: 1, welcomeExpireDays: 7 });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -101,7 +102,7 @@ it('permits explicit broadcasts after issuance and protects each recipient', asy
 });
 
 it('uses the auto setting for normal reads and supports explicit, repeat-safe admin repair', async () => {
-	settingService.query.mockResolvedValue({ allMailMode: 1, welcomeAutoSend: 0 });
+	settingService.query.mockResolvedValue({ welcomeAutoSend: 0 });
 	expect(await deliver(1)).toBeNull();
 	expect(await ensure(1)).toBeNull();
 	const repair = () => emailService.ensureWelcomeEmailForUser(context(), 1, address(1), { repairMissing: true });
@@ -149,7 +150,7 @@ it('does not create mail on another owner, without a live mailbox or for a disab
 it('delivers an explicit broadcast through the separate identity and mailbox databases', async () => {
 	vi.spyOn(settingService, 'ensureSettingColumns').mockResolvedValue(undefined);
 	vi.spyOn(settingService, 'set').mockResolvedValue(undefined);
-	settingService.query.mockResolvedValue({ allMailMode: 1, welcomeAutoSend: 0 });
+	settingService.query.mockResolvedValue({ welcomeAutoSend: 0 });
 	await identity.prepare("UPDATE user SET email='login-alias@example.test' WHERE user_id=1").run();
 	await mail.prepare('UPDATE account SET status=1 WHERE user_id=3').run();
 	const offer = () => settingService.sendWelcomeEmailToAll(context(), { welcomeAutoSend: 0, lang: 'en' });
@@ -198,7 +199,7 @@ it('delivers an active new-user announcement to its owned mailbox with automatic
 	await setActive({
 		active: 1, sendToNewUsers: 1, targetType: 'all', lastBroadcastTime: 'launch', subject: 'New member notice', content: 'Hi'
 	});
-	settingService.query.mockResolvedValue({ allMailMode: 1, welcomeAutoSend: 0 });
+	settingService.query.mockResolvedValue({ welcomeAutoSend: 0 });
 	expect(await emailService.ensureWelcomeEmailForUser(context(), 1, address(2))).toBeNull();
 	const row = await mail.prepare('SELECT account_id,to_email,subject FROM email WHERE user_id=1').first();
 	expect(row).toEqual({ account_id: 1, to_email: address(1), subject: 'New member notice' });
