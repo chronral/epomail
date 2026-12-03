@@ -120,6 +120,10 @@ async function loadSenderAccount(c, accountId, userId) {
 	return accountRow;
 }
 
+export function buildOutboundTaskFallbackKey(taskId, index, contentHash, ext = '') {
+	return `attachments/out-${taskId}--${index}-${contentHash}${ext}`;
+}
+
 const emailService = {
 
 	async list(c, params, userId) {
@@ -1232,10 +1236,14 @@ const emailService = {
 					mimeType: item.mimeType || item.type || 'application/octet-stream',
 					key: item.key || '', type: index < imageDataList.length ? attConst.type.EMBED : attConst.type.ATT,
 					contentId: index < imageDataList.length ? archive.imageRows[index].contentId : null }));
-				for (const item of sourceAttachments) {
+				for (const [index, item] of sourceAttachments.entries()) {
 					if (!item.key) {
-						const uniqueToken = crypto.randomUUID().replace(/-/g, '');
-						item.key = `attachments/out-${task.task_id}--${uniqueToken}-${await fileUtils.getBuffHash(item.content)}${fileUtils.getExtFileName(item.filename)}`;
+						item.key = buildOutboundTaskFallbackKey(
+							task.task_id,
+							index,
+							await fileUtils.getBuffHash(item.content),
+							fileUtils.getExtFileName(item.filename)
+						);
 					}
 				}
 				for (const item of sourceAttachments) {

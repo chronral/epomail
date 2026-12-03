@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import attService from '../src/service/att-service.js';
+import { buildOutboundTaskFallbackKey } from '../src/service/email-service.js';
 import r2Service from '../src/service/r2-service.js';
 import settingService from '../src/service/setting-service.js';
 import storageQuotaService from '../src/service/storage-quota-service.js';
@@ -376,5 +377,114 @@ describe('S3 OBJECT-FENCING reproduction & closure', () => {
 		expect(raceRow).not.toBeNull();
 		expect(raceRow.status).toBe('pending');
 		expect(raceRow.lease_token).toBe('requeued');
+	});
+
+	it('handles lease-expiry takeover, stale worker late error/success fencing, and idempotent duplicate delete', async () => {
+		const c = makeCtx();
+		const takeoverKey = 'attachments/send-lease-takeover.bin';
+		const duplicateKey = 'attachments/send-duplicate-delete.bin';
+		createdKvKeys.add(takeoverKey);
+		createdKvKeys.add(duplicateKey);
+		await env.kv.put(takeoverKey, 'takeover-bytes');
+		await env.kv.put(duplicateKey, 'dup-bytes');
+		await attService.enqueueObjectDeletions(c, [
+			{ key: takeoverKey, userId: 10 },
+			{ key: duplicateKey, userId: 10 }
+		]);
+
+		const workerAStarted = createDeferred();
+		const allowWorkerAFinish = createDeferred();
+		const realDelete = r2Service.delete.bind(r2Service);
+		let deleteCallsForTakeover = 0;
+		const deleteSpy = vi.spyOn(r2Service, 'delete').mockImplementation(async (ctx, targetKey, uid) => {
+			if (targetKey === takeoverKey) {
+				deleteCallsForTakeover++;
+				if (deleteCallsForTakeover === 1) {
+					workerAStarted.resolve();
+					await allowWorkerAFinish.promise;
+					throw new Error('late timeout from stale Worker A');
+				}
+			}
+			return await realDelete(ctx, targetKey, uid);
+		});
+
+		// Worker A starts immediate drain and pauses inside delete
+		const workerAPromise = attService.drainObjectDeletionQueue(c, [{ key: takeoverKey, userId: 10 }]);
+		await workerAStarted.promise;
+
+		// Simulate Worker A lease expiry
+		await env.db.prepare(`UPDATE object_deletion_queue SET next_retry_at = datetime('now', '-1 minute') WHERE object_key = ?`)
+			.bind(takeoverKey).run();
+
+		// Worker B takes over via cron drain (no explicit entries), deletes object and duplicateKey
+		const workerBRes = await attService.drainObjectDeletionQueue(c);
+		expect(workerBRes.deleted).toBe(2);
+		expect(await env.kv.get(takeoverKey)).toBeNull();
+		expect(await env.kv.get(duplicateKey)).toBeNull();
+		expect(await env.db.prepare(`SELECT 1 FROM object_deletion_queue WHERE object_key IN (?, ?)`).bind(takeoverKey, duplicateKey).first()).toBeNull();
+
+		// Worker A wakes up with late failure — stale identity MUST NOT re-insert/corrupt queue
+		allowWorkerAFinish.resolve();
+		const workerARes = await workerAPromise;
+		expect(workerARes.failed).toBe(1);
+		expect(await env.db.prepare(`SELECT 1 FROM object_deletion_queue WHERE object_key = ?`).bind(takeoverKey).first()).toBeNull();
+
+		// Duplicate delete enqueue + drain of an already-deleted object is cleanly idempotent
+		await attService.enqueueObjectDeletions(c, [{ key: duplicateKey, userId: 10 }]);
+		const dupRes = await attService.drainObjectDeletionQueue(c, [{ key: duplicateKey, userId: 10 }]);
+		expect(dupRes.deleted).toBe(1);
+		expect(dupRes.failed).toBe(0);
+
+		// Late-success takeover: Worker A resolves after Worker B took over and deleted, without corrupting a newly requeued entry
+		deleteSpy.mockRestore();
+		const lateSuccessKey = 'attachments/send-late-success-takeover.bin';
+		createdKvKeys.add(lateSuccessKey);
+		await env.kv.put(lateSuccessKey, 'late-success-bytes');
+		await attService.enqueueObjectDeletions(c, [{ key: lateSuccessKey, userId: 10 }]);
+
+		const lateStart = createDeferred();
+		const lateRelease = createDeferred();
+		let lateCalls = 0;
+		vi.spyOn(r2Service, 'delete').mockImplementation(async (ctx, targetKey, uid) => {
+			if (targetKey === lateSuccessKey) {
+				lateCalls++;
+				if (lateCalls === 1) {
+					lateStart.resolve();
+					await lateRelease.promise;
+					return;
+				}
+			}
+			return await realDelete(ctx, targetKey, uid);
+		});
+
+		const lateAPromise = attService.drainObjectDeletionQueue(c, [{ key: lateSuccessKey, userId: 10 }]);
+		await lateStart.promise;
+		await env.db.prepare(`UPDATE object_deletion_queue SET next_retry_at = datetime('now', '-1 minute') WHERE object_key = ?`)
+			.bind(lateSuccessKey).run();
+		const lateBRes = await attService.drainObjectDeletionQueue(c);
+		expect(lateBRes.deleted).toBe(1);
+		// Re-enqueue same key before stale Worker A resolves; Worker A's stale acknowledge MUST NOT delete it
+		await attService.enqueueObjectDeletions(c, [{ key: lateSuccessKey, userId: 10 }]);
+		lateRelease.resolve();
+		await lateAPromise;
+		const survived = await env.db.prepare(`SELECT status, lease_token FROM object_deletion_queue WHERE object_key = ?`).bind(lateSuccessKey).first();
+		expect(survived?.status).toBe('pending');
+		expect(survived?.lease_token).toBeNull();
+	});
+
+	it('generates task-idempotent outbound fallback keys without retry orphans across same task_id', () => {
+		const taskIdA = 'aaaaaaaa-1111-2222-3333-444444444444';
+		const taskIdB = 'bbbbbbbb-1111-2222-3333-444444444444';
+		const digest = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+		const attempt1 = buildOutboundTaskFallbackKey(taskIdA, 0, digest, '.pdf');
+		const attempt2 = buildOutboundTaskFallbackKey(taskIdA, 0, digest, '.pdf');
+		const otherTask = buildOutboundTaskFallbackKey(taskIdB, 0, digest, '.pdf');
+		const secondAtt = buildOutboundTaskFallbackKey(taskIdA, 1, digest, '.pdf');
+
+		expect(attempt1).toBe(attempt2);
+		expect(attempt1).toMatch(/^attachments\/out-aaaaaaaa-1111-2222-3333-444444444444--0-[a-f0-9]+\.pdf$/);
+		expect(otherTask).not.toBe(attempt1);
+		expect(secondAtt).not.toBe(attempt1);
 	});
 });
