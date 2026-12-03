@@ -6,7 +6,7 @@ import BizError from '../error/biz-error';
 import { t } from '../i18n/i18n';
 import { isAdminUser } from '../utils/admin-utils';
 import permService from '../service/perm-service';
-import { readJsonObject } from '../utils/request-body.js';
+import { drainIgnoredPost, readJsonObject } from '../utils/request-body.js';
 
 const ensureAuthUser = (c) => {
 	const user = c.get('user');
@@ -70,7 +70,7 @@ app.post('/audit/adjudicate', async (c) => {
 	return c.json(result.ok(data));
 });
 
-app.post('/audit/purge', async (c) => {
+app.post('/audit/purge', drainIgnoredPost, async (c) => {
 	await ensureAdminUser(c);
 	const data = await auditService.purgeNonCritical(c);
 	return c.json(result.ok(data));
@@ -104,7 +104,7 @@ app.post('/audit/outbox/retry', async (c) => {
 	return c.json(result.ok(data));
 });
 
-app.post('/audit/outbox/process', async (c) => {
+app.post('/audit/outbox/process', drainIgnoredPost, async (c) => {
 	await ensureAdminUser(c);
 	const data = await decisionNoticeService.processOutboxBatch(c, 20);
 	return c.json(result.ok(data));

@@ -1,3 +1,4 @@
+import { drainIgnoredPost } from '../utils/request-body.js';
 import app from '../hono/hono';
 import { dbInit } from '../init/init';
 
@@ -15,8 +16,8 @@ async function initHandler(c) {
 	}
 }
 
-app.post('/init', initHandler);
-app.post('/init/security-migrate', async (c) => {
+app.post('/init', drainIgnoredPost, initHandler);
+app.post('/init/security-migrate', drainIgnoredPost, async (c) => {
 	return await dbInit.securityMigrate(c);
 });
 app.get('/init/:secret', initHandler);

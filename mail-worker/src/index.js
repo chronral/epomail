@@ -1,3 +1,4 @@
+import { drainIgnoredBody } from './utils/request-body.js';
 import app from './hono/webs';
 import { email } from './email/email';
 import userService from './service/user-service';
@@ -219,6 +220,9 @@ export default {
 				}), req);
 			}
 
+			if (!await drainIgnoredBody(req)) {
+				return withSecurityHeaders(Response.json({ code: 413, message: 'Request body too large' }, { status: 413 }), req);
+			}
 			const cronParam = url.searchParams.get('cron') || '*/5 * * * *';
 			await this.scheduled({ cron: cronParam, type: 'scheduled', scheduledTime: Date.now() }, env, ctx);
 			return withSecurityHeaders(new Response(JSON.stringify({ success: true, ran: cronParam }), {
@@ -249,6 +253,9 @@ export default {
 			const auth = await checkScheduledAuth(req, env);
 			if (!auth.ok) {
 				return withSecurityHeaders(new Response(auth.message, { status: auth.status }), req);
+			}
+			if (!await drainIgnoredBody(req)) {
+				return withSecurityHeaders(Response.json({ code: 413, message: 'Request body too large' }, { status: 413 }), req);
 			}
 			const cronParam = url.searchParams.get('cron') || '*/5 * * * *';
 			await this.scheduled({ cron: cronParam, type: 'scheduled', scheduledTime: Date.now() }, env, ctx);

@@ -11,7 +11,7 @@ import byoStorageMigrationService from '../service/byo-storage-migration-service
 import emailKeyMigrationService from '../service/email-key-migration-service.js';
 import oauthAppService from '../service/oauth-app-service.js';
 import BizError from '../error/biz-error.js';
-import { readJsonObject } from '../utils/request-body.js';
+import { drainIgnoredPost, readJsonObject } from '../utils/request-body.js';
 import { migrationCursor, migrationLimit, migrationUserId, migrationIds } from '../utils/migration-page.js';
 
 const handleSetSetting = async (c) => {
@@ -78,12 +78,12 @@ app.post('/setting/db/test', async (c) => {
 	return c.json(result.ok(testResult));
 });
 
-app.post('/setting/storage/scan', async (c) => {
+app.post('/setting/storage/scan', drainIgnoredPost, async (c) => {
 	const scanResult = await storageScanService.scan(c);
 	return c.json(result.ok(scanResult));
 });
 
-app.post('/setting/storage/cleanup', async (c) => {
+app.post('/setting/storage/cleanup', drainIgnoredPost, async (c) => {
 	const cleanResult = await storageScanService.cleanup(c, c.req.query());
 	return c.json(result.ok(cleanResult));
 });

@@ -1,9 +1,10 @@
+import { drainIgnoredPost } from '../utils/request-body.js';
 import app from '../hono/hono';
 import { email } from '../email/email';
 import userContext from '../security/user-context.js';
 import { isAdminUser } from '../utils/admin-utils.js';
 
-app.post('/test-receive', async (c) => {
+app.post('/test-receive', drainIgnoredPost, async (c) => {
     const envName = String(c.env.ENVIRONMENT || '').toLowerCase();
     const devLike = Boolean(c.env.DEV || c.env.dev) || envName === 'development' || envName === 'test';
     if (!devLike) {

@@ -8,7 +8,7 @@ import result from '../model/result';
 import userContext from '../security/user-context';
 import constant from '../const/constant';
 import legalPolicyService from '../service/legal-policy-service.js';
-import { readJsonObject } from '../utils/request-body.js';
+import { drainIgnoredPost, readJsonObject } from '../utils/request-body.js';
 
 app.get('/my/loginUserInfo', async (c) => {
 	const user = await userService.loginUserInfo(c, userContext.getUserId(c), userContext.getLoginEmail(c));
@@ -70,7 +70,7 @@ app.delete('/my/delete', async (c) => {
 
 // Deliberately under /my, not the anonymous /telegram bearer-read exemption.
 // The authenticated owner revokes all existing links, not another user's ID.
-app.post('/my/telegram/revokeLinks', async (c) => {
+app.post('/my/telegram/revokeLinks', drainIgnoredPost, async (c) => {
 	const data = await telegramService.revokeLinks(c, userContext.getUserId(c));
 	return c.json(result.ok(data));
 });
@@ -154,7 +154,7 @@ app.post('/my/passkey/:id/activate-timelock', async (c) => {
 	return c.json(result.ok(data));
 });
 
-app.post('/my/passkey/:id/test-options', async (c) => {
+app.post('/my/passkey/:id/test-options', drainIgnoredPost, async (c) => {
 	const passkeyId = c.req.param('id');
 	const data = await totpService.getPasskeyTestOptions(c, userContext.getUserId(c), passkeyId);
 	return c.json(result.ok(data));

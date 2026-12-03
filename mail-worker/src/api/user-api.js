@@ -4,7 +4,7 @@ import totpService from '../service/totp-service';
 import result from '../model/result';
 import userContext from '../security/user-context';
 import accountService from '../service/account-service';
-import { readJsonObject } from '../utils/request-body.js';
+import { drainIgnoredPost, readJsonObject } from '../utils/request-body.js';
 
 app.post('/user/resetTotp', async (c) => {
 	const { userId, operatorPassword = '' } = await readJsonObject(c);
@@ -32,7 +32,7 @@ app.put('/user/setType', async (c) => {
 	return c.json(result.ok());
 });
 
-app.post('/user/syncBlogLevel', async (c) => {
+app.post('/user/syncBlogLevel', drainIgnoredPost, async (c) => {
 	const data = await userService.syncBlogLevel(c, userContext.getUserId(c));
 	return c.json(result.ok(data));
 });
