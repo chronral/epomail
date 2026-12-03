@@ -3,6 +3,7 @@
   "scripts": {
     "security:scan": "node scripts/secret-scan.mjs",
     "security:scan:history": "node scripts/secret-scan.mjs --history --baseline .secret-scan-baseline.json",
+    "verify:wasm": "node scripts/build-pbkdf2-wasm.mjs --check",
     "typecheck:login": "pnpm --dir temp_login_ui run typecheck",
     "test:login": "pnpm --dir temp_login_ui test",
     "test:login:e2e": "node tests/oauth-bind-login-ui-e2e.mjs",

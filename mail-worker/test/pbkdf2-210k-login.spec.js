@@ -9,12 +9,12 @@ const EMAIL_210K = 'legacy-210k-user@example.com';
 const TEST_PWD = ['Legacy210k', 'Verify', 'Pass#9'].join('-');
 
 async function cleanup() {
-	for (const table of ['user', 'account', 'email', 'rate_limit_counter']) {
-		await env.db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(UID_210K).run().catch(() => {});
+	for (const table of ['user', 'account', 'email', 'rate_limit_counter', 'user_session', 'session_revocation']) {
+		await env.db.prepare(`DELETE FROM ${table} WHERE user_id BETWEEN 991210 AND 991219`).run().catch(() => {});
 	}
-	await env.db.prepare('DELETE FROM user WHERE email = ?').bind(EMAIL_210K).run().catch(() => {});
-	await env.db.prepare('DELETE FROM account WHERE email = ?').bind(EMAIL_210K).run().catch(() => {});
-	await env.db.prepare("DELETE FROM rate_limit_counter WHERE subject LIKE '%legacy-210k-user@example.com%'").run().catch(() => {});
+	await env.db.prepare("DELETE FROM user WHERE email LIKE 'legacy-210k-%@example.com'").run().catch(() => {});
+	await env.db.prepare("DELETE FROM account WHERE email LIKE 'legacy-210k-%@example.com'").run().catch(() => {});
+	await env.db.prepare("DELETE FROM rate_limit_counter WHERE subject LIKE '%legacy-210k-%@example.com%'").run().catch(() => {});
 	let cursor;
 	do {
 		const page = await env.kv.list({ ...(cursor ? { cursor } : {}) });
@@ -167,5 +167,36 @@ describe('PBKDF2 210k Wasm verification and convergent 100k migration', () => {
 		expect(migratedRow.password.startsWith('pbkdf2:100000:')).toBe(true);
 		expect(migratedRow.salt).not.toBe(initialSalt);
 		expect(migratedRow.auth_version).toBe(5);
+	});
+
+	it('serves 4-way concurrent 210k-iteration POST /api/login inside workerd with 0 errors', async () => {
+		const users = [1, 2, 3, 4].map(n => ({
+			userId: UID_210K + n,
+			email: `legacy-210k-c${n}@example.com`
+		}));
+		const { salt, hash } = await cryptoUtils.hashPassword(TEST_PWD, { PBKDF2_WRITER_ITERATIONS: '210000' });
+		for (const u of users) {
+			await env.db.prepare(
+				'INSERT INTO user (user_id, email, password, salt, status, is_del, type, auth_version) VALUES (?, ?, ?, ?, 0, 0, 1, 3)'
+			).bind(u.userId, u.email, hash, salt).run();
+			await env.db.prepare(
+				'INSERT INTO account (user_id, email, name, status, is_del) VALUES (?, ?, ?, 0, 0)'
+			).bind(u.userId, u.email, `u${u.userId}`).run();
+		}
+
+		const benchEnv = { ...env, PBKDF2_WRITER_ITERATIONS: '210000', ENVIRONMENT: 'test' };
+		const responses = await Promise.all(users.map(u =>
+			worker.fetch(new Request('https://example.com/api/login', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ email: u.email, password: TEST_PWD })
+			}), benchEnv, { waitUntil: () => {} })
+		));
+		for (const res of responses) {
+			expect(res.status).toBe(200);
+			const json = await res.json();
+			expect(json.code).toBe(200);
+			expect(typeof json.data?.token).toBe('string');
+		}
 	});
 });

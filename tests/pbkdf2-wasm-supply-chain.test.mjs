@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, pbkdf2Sync } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
@@ -42,7 +43,7 @@ test('WASM source crate, Cargo.lock, toolchain pin and notices exist cleanly', (
 	assert.match(toolchainToml, /wasm32-unknown-unknown/);
 });
 
-test('scripts/build-pbkdf2-wasm.mjs --check verifies deterministic byte-for-byte equality', () => {
+test('scripts/build-pbkdf2-wasm.mjs --check verifies toolchain SHA-256 and two independent clean-dir rebuilds match committed binary', () => {
 	const res = spawnSync(process.execPath, [path.join(ROOT_DIR, 'scripts', 'build-pbkdf2-wasm.mjs'), '--check'], {
 		cwd: ROOT_DIR,
 		encoding: 'utf8'
@@ -51,8 +52,36 @@ test('scripts/build-pbkdf2-wasm.mjs --check verifies deterministic byte-for-byte
 	const parsed = JSON.parse(res.stdout);
 	assert.equal(parsed.ok, true);
 	assert.equal(parsed.rustc, '1.96.0');
-	const diskHash = createHash('sha256').update(fs.readFileSync(WASM_PATH)).digest('hex');
+	assert.equal(parsed.commitHash, 'ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96');
+	assert.match(parsed.rustcSha256, /^[a-f0-9]{64}$/);
+	assert.equal(parsed.cargoLockCrates >= 8, true);
+	const diskBytes = fs.readFileSync(WASM_PATH);
+	const diskHash = createHash('sha256').update(diskBytes).digest('hex');
 	assert.equal(parsed.sha256, diskHash);
+
+	const outDirA = fs.mkdtempSync(path.join(os.tmpdir(), 'epomail-wasm-out-a-'));
+	const outDirB = fs.mkdtempSync(path.join(os.tmpdir(), 'epomail-wasm-out-b-'));
+	try {
+		const outA = path.join(outDirA, 'pbkdf2-sha256.wasm');
+		const outB = path.join(outDirB, 'pbkdf2-sha256.wasm');
+		const buildA = spawnSync(process.execPath, [path.join(ROOT_DIR, 'scripts', 'build-pbkdf2-wasm.mjs'), '--out', outA], {
+			cwd: ROOT_DIR,
+			encoding: 'utf8'
+		});
+		const buildB = spawnSync(process.execPath, [path.join(ROOT_DIR, 'scripts', 'build-pbkdf2-wasm.mjs'), '--out', outB], {
+			cwd: ROOT_DIR,
+			encoding: 'utf8'
+		});
+		assert.equal(buildA.status, 0, buildA.stderr);
+		assert.equal(buildB.status, 0, buildB.stderr);
+		const bytesA = fs.readFileSync(outA);
+		const bytesB = fs.readFileSync(outB);
+		assert.equal(bytesA.equals(bytesB), true, 'Two clean-dir builds must be byte-for-byte identical');
+		assert.equal(bytesA.equals(diskBytes), true, 'Clean-dir rebuild must match committed pbkdf2-sha256.wasm byte-for-byte');
+	} finally {
+		fs.rmSync(outDirA, { recursive: true, force: true });
+		fs.rmSync(outDirB, { recursive: true, force: true });
+	}
 });
 
 test('committed pbkdf2-sha256.wasm satisfies zero-import, fixed 64KiB memory, zero custom section and ABI invariants', () => {

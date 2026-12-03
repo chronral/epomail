@@ -10,6 +10,10 @@ const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const CRATE_DIR = path.join(ROOT_DIR, 'mail-worker', 'wasm', 'pbkdf2-sha256');
 const DEFAULT_OUT = path.join(ROOT_DIR, 'mail-worker', 'src', 'utils', 'pbkdf2-sha256.wasm');
 const EXPECTED_RUST_VERSION = '1.96.0';
+const EXPECTED_RUST_COMMIT = 'ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96';
+const PINNED_RUSTC_SHA256 = Object.freeze({
+	'x86_64-unknown-linux-gnu': 'ba4b837efb6612dfa8d941c5a72b8a50d1d03a0f36216743b173949aa8d9eb75'
+});
 const EXPECTED_EXPORTS = [
 	'memory',
 	'pbkdf2_state_ptr',
@@ -257,8 +261,53 @@ function buildIsolated(toolchain, { offline, saltTag }) {
 	}
 }
 
+function verifyPinnedToolchainIntegrity(toolchain) {
+	const env = { ...process.env, ...(toolchain ? { RUSTUP_TOOLCHAIN: toolchain } : {}) };
+	const ver = runOrThrow('rustc', ['--version', '--verbose'], { env });
+	if (!ver.includes(`release: ${EXPECTED_RUST_VERSION}`)) {
+		throw new Error(`Expected Rust ${EXPECTED_RUST_VERSION}, got:\n${ver}`);
+	}
+	const commitHash = (/^commit-hash:\s*(\S+)/m.exec(ver) || [])[1] || '';
+	if (commitHash !== EXPECTED_RUST_COMMIT) {
+		throw new Error(`Expected rustc commit-hash ${EXPECTED_RUST_COMMIT}, got ${commitHash || '(missing)'}`);
+	}
+	const host = (/^host:\s*(\S+)/m.exec(ver) || [])[1] || '';
+	let rustcBin = '';
+	const rustupWhich = spawnSync('rustup', ['which', 'rustc'], { encoding: 'utf8', env });
+	if (rustupWhich.status === 0 && rustupWhich.stdout.trim()) {
+		rustcBin = rustupWhich.stdout.trim();
+	} else {
+		const sysWhich = runOrThrow('which', ['rustc'], { env }).trim();
+		rustcBin = fs.realpathSync(sysWhich);
+	}
+	const rustcSha256 = createHash('sha256').update(fs.readFileSync(rustcBin)).digest('hex');
+	const expectedBinarySha = PINNED_RUSTC_SHA256[host];
+	if (expectedBinarySha && rustcSha256 !== expectedBinarySha) {
+		throw new Error(`rustc binary SHA-256 mismatch for ${host}: expected ${expectedBinarySha}, got ${rustcSha256}`);
+	}
+	return { host, commitHash, rustcSha256 };
+}
+
+function verifyCargoLockChecksums() {
+	const lockRaw = fs.readFileSync(path.join(CRATE_DIR, 'Cargo.lock'), 'utf8');
+	const packages = lockRaw.split('[[package]]').slice(1);
+	let externalCount = 0;
+	for (const block of packages) {
+		const name = (/^name\s*=\s*"([^"]+)"/m.exec(block) || [])[1];
+		if (!name || name === 'epomail-pbkdf2-sha256') continue;
+		const checksum = (/^checksum\s*=\s*"([0-9a-f]{64})"/m.exec(block) || [])[1];
+		if (!checksum) {
+			throw new Error(`Cargo.lock package ${name} is missing a 64-hex SHA-256 checksum`);
+		}
+		externalCount++;
+	}
+	return externalCount;
+}
+
 const args = parseArgs(process.argv.slice(2));
 const toolchain = resolvePinnedRustToolchain();
+const toolchainInfo = verifyPinnedToolchainIntegrity(toolchain);
+const cargoLockCrates = verifyCargoLockChecksums();
 const firstBuild = buildIsolated(toolchain, { offline: args.offline, saltTag: 'a' });
 
 if (args.check) {
@@ -284,6 +333,10 @@ if (args.check) {
 		mode: 'check',
 		rustc: EXPECTED_RUST_VERSION,
 		toolchain: toolchain || 'default',
+		host: toolchainInfo.host,
+		commitHash: toolchainInfo.commitHash,
+		rustcSha256: toolchainInfo.rustcSha256,
+		cargoLockCrates,
 		sizeBytes: committed.length,
 		sha256: committedHash,
 		exports: firstBuild.exports
@@ -297,6 +350,10 @@ if (args.check) {
 		out: args.out,
 		rustc: EXPECTED_RUST_VERSION,
 		toolchain: toolchain || 'default',
+		host: toolchainInfo.host,
+		commitHash: toolchainInfo.commitHash,
+		rustcSha256: toolchainInfo.rustcSha256,
+		cargoLockCrates,
 		sizeBytes: firstBuild.stripped.length,
 		sha256: firstBuild.sha256,
 		exports: firstBuild.exports
